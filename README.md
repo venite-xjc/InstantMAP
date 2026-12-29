@@ -1,4 +1,6 @@
-<h1 align="center">SfM can now run in under a second!</h1>
+<h1 align="center">InstantMAP: A CUDA-Accelerated Framework for SfM and Real-Time NVS</h1>
+
+<h3 align="center">SfM can now run in under a second!</h3>
 
 <p align="center">
   <img src="docs/assets/banner.svg" width="100%" alt="InstantMAP — cameras around a reconstructed point cloud">

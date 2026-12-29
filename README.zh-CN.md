@@ -1,4 +1,6 @@
-<h1 align="center">SfM 现在可以在一秒内完成了！</h1>
+<h1 align="center">InstantMAP：CUDA加速的SfM及实时NVS重建框架</h1>
+
+<h3 align="center">SfM 现在可以在一秒内实现了！</h3>
 
 <p align="center">
   <img src="docs/assets/banner.svg" width="100%" alt="InstantMAP 相机轨迹与三维点云">
