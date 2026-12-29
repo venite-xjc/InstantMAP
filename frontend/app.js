@@ -136,7 +136,7 @@ home:['首页','Home'],quickHelp:['入门指南','Quick guide'],
  planeFull:['全量 · 每步整批','Full · all batch views'],
  planeHint:['用单视图深度和法线约束高斯平面。','Uses single-view depth and normals to constrain Gaussian planes.'],
  zipdepth:['ZipDepth 深度监督','ZipDepth supervision'],
- zipdepthHint:['使用 ZipDepth 预测的深度约束训练，默认权重 0.5。支持时自动加入局部结构监督。','Guide training with ZipDepth at a default weight of 0.5. Local supervision is automatic when supported.'],
+ zipdepthHint:['使用 ZipDepth 预测的深度约束训练，默认权重 0.5，每次增减 0.1。支持时自动加入局部结构监督。','Guide training with ZipDepth at a default weight of 0.5. The arrows adjust it by 0.1. Local supervision is automatic when supported.'],
  zipdepthWeight:['权重','Weight'],
  zipdepthInvalid:['ZipDepth 权重须大于 0 且不超过 10。','ZipDepth weight must be greater than 0 and at most 10.'],
  legacyWeights:['请重新编译 InstantPGSR 以使用更高的权重。','Rebuild InstantPGSR to use higher weights.'],
@@ -1006,7 +1006,7 @@ function renderRefit(){
     if(document.activeElement!==$('refitDistortion')||applied.backend!=='instantpgsr')
       $('refitDistortion').value=applied.pgsr_distortion??'';
     if(document.activeElement!==$('refitWeight')||!applied.zipdepth)
-      $('refitWeight').value=applied.zipdepth_weight??'';
+      $('refitWeight').value=applied.zipdepth_weight??$('refitWeight').defaultValue;
   }
   show('refitDistortionField',$('refitTrainer').value!=='instantgs'&&hasDistortion());
   const zip=$('refitTrainer').value!=='instantgs'&&cat.zipdepth_available===true;
@@ -1020,12 +1020,15 @@ function renderRefit(){
 }
 function hasDistortion(){return Number.isFinite(cat.pgsr_distortion_default)}
 function lossWeight(field,distortion=false){
-  if(!field.validity.valid||(!distortion&&field.value!==''&&field.valueAsNumber<=0)){
+  // The arrows use tenths. Keep finer positive weights entered by hand or saved by older clients.
+  const invalid=distortion?!field.validity.valid:
+    field.validity.badInput||field.validity.rangeOverflow||(field.value!==''&&field.valueAsNumber<=0);
+  if(invalid){
     field.focus();
     const legacy=field.validity.rangeOverflow&&+field.max<10;
     throw Error(tr(legacy?'legacyWeights':distortion?'distortionInvalid':'zipdepthInvalid'));
   }
-  if(field.value==='')return distortion?cat.pgsr_distortion_default:.5;
+  if(field.value==='')return distortion?cat.pgsr_distortion_default:Number(field.defaultValue);
   return field.valueAsNumber;
 }
 function depthOptions(field){
@@ -1046,7 +1049,7 @@ async function sendRefit(){
   if(!canRefit())return;
   let config;
   try{config=refitOptions()}catch(e){
-    $('refitWeight').value=live.phone_refit.zipdepth_weight??'';
+    $('refitWeight').value=live.phone_refit.zipdepth_weight??$('refitWeight').defaultValue;
     $('refitDistortion').value=live.phone_refit.pgsr_distortion??'';
     refitSnapshot='';renderRefit();return warn(e);
   }
@@ -1062,6 +1065,12 @@ async function sendRefit(){
   }finally{
     if(seq===refitSequence){refitPending=0;refitSnapshot='';renderRefit()}
   }
+}
+for(const id of ['zipdepthWeight','refitWeight']){
+  const field=$(id);
+  field.addEventListener('change',()=>{
+    if(!field.value&&!field.validity.badInput)field.value=field.defaultValue;
+  });
 }
 for(const id of ['refitTrainer','refitZip','refitWeight','refitDistortion'])$(id).onchange=sendRefit;
 for(const id of ['refitWeight','refitDistortion'])$(id).onkeydown=e=>{if(e.key==='Enter')e.target.blur()};
@@ -1531,7 +1540,7 @@ function resetInputs(){
   $('moreOptions').open=false;updateSource('');$('output').value='';$('fps').value=5;$('width').value=0;
   if(cat.output)setLocation($('outPath'),cat.output);
   $('video').checked=false;$('geometry').checked=false;$('persist').checked=false;show('location',false);
-  $('zipdepth').checked=false;$('zipdepthWeight').value='';
+  $('zipdepth').checked=false;$('zipdepthWeight').value=$('zipdepthWeight').defaultValue;
   $('pgsrDistortion').value='';
   chosenBackend=null;$('planePreset').value='fast';train=true;configureTrainers();
 }

@@ -95,7 +95,7 @@ python3 -m instantmap connect my-gpu-host --start --project code/InstantMAP \
 
 新版 InstantPGSR V2 默认用 [distortion loss](INSTANTPGSR.md) 收拢同一射线上的多层表面。Fast、Full 的默认权重均为 0.4，取值范围为 [0, 10]。网页可在离线任务和手机停拍后的重建选项中单独调整这项权重。命令行可加 `--pgsr-distortion 0` 关闭，或在服务启动前设置 `INSTANTPGSR_DISTORTION`。实际权重见 `metrics.json` 的 `pgsr.distortion`。
 
-启用 ZipDepth 后自动加入 16 × 16 局部结构监督，局部逆深度相关性与 SfM 对齐后的逐像素项混合。命令行使用 `--zipdepth` 即可，总权重 `--zipdepth-weight` 默认为 0.5，取值范围为 (0, 10]。局部项占比上限独立设置，默认为 0.5。参见[损失和评测](ZIPDEPTH.md)。
+启用 ZipDepth 后自动加入 16 × 16 局部结构监督，局部逆深度相关性与 SfM 对齐后的逐像素项混合。命令行使用 `--zipdepth` 即可，总权重 `--zipdepth-weight` 默认为 0.5，取值范围为 (0, 10]。离线和停拍重建的权重框每次增减 0.1，也可以直接输入更精细的数值。局部项占比上限独立设置，默认为 0.5。参见[损失和评测](ZIPDEPTH.md)。
 
 在 3DGS 视图中，InstantGS 显示 RGB。InstantPGSR 还可切换 **深度** 和 **法线**，转动相机会重新渲染。深度图近暖远冷，单位为重建场景尺度。法线颜色表示相机坐标系下的方向。黑色代表缺少可靠覆盖。使用几何视图无需开启 ZipDepth。
 

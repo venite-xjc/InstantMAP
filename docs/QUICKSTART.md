@@ -41,7 +41,7 @@ InstantPGSR uses single-view plane supervision. Fast rotates one supervised came
 
 Both V2 presets penalize depth spread along each ray. Adjust `--pgsr-distortion` from 0 to 10 (default 0.4). Set it to 0 to disable the loss. To change the server default, set `INSTANTPGSR_DISTORTION` before launch. With `--zipdepth`, the separate `--zipdepth-weight` defaults to 0.5 and accepts positive values up to 10.
 
-The workbench exposes both weights for offline reconstruction, phone scans after capture stops, and reruns. Live previews use InstantGS. Check `pgsr.distortion` and `zipdepth.weight` in `metrics.json` for the applied weights. For the full range, rebuild older extensions with `python3 -B scripts/build_instantpgsr.py` in the configured GPU environment and restart the server.
+The workbench exposes both weights for offline reconstruction, phone scans after capture stops, and reruns. The ZipDepth arrows adjust the weight by 0.1. You can type a more precise value. Live previews use InstantGS. Check `pgsr.distortion` and `zipdepth.weight` in `metrics.json` for the applied weights. For the full range, rebuild older extensions with `python3 -B scripts/build_instantpgsr.py` in the configured GPU environment and restart the server.
 
 Each result contains `sparse/0/` in binary COLMAP format and `metrics.json`. Gaussian results include `point_cloud/iteration_<steps>/point_cloud.ply` and `cameras.json`. Keep the hidden `.instantmap/` directory to reopen a model. InstantPGSR additionally writes `planes/first.npz`. The `planes` command uses zero-based camera indices and exports RGB, composited normals, plane distance, opacity, depth and calibration. Use `--all` with enough disk space.
 
