@@ -6,6 +6,7 @@ from queue import SimpleQueue
 from time import perf_counter
 import cv2
 import numpy as np
+from instantmap.sfm._cuda import frontend_error
 
 ROOT=Path(__file__).resolve().parent
 P,I,F=ct.c_void_p,ct.c_int,ct.c_float
@@ -41,7 +42,8 @@ def extract(files,args,online=None,image_sink=None,*,library=None):
             def schedule(i):
                 pool.submit(_load,i,files[i]).add_done_callback(done.put)
             for i in range(window):schedule(i)
-            if lib.begin_images(n,k):raise RuntimeError('Descriptor allocation failed')
+            rc=lib.begin_images(n,k)
+            if rc:raise frontend_error(rc,'Descriptor allocation failed')
             for j in range(n):
                 i,im=done.get().result()
                 if j+window<n:schedule(j+window)
@@ -60,10 +62,10 @@ def extract(files,args,online=None,image_sink=None,*,library=None):
                             raise ValueError('Expected contiguous CUDA BGR uint8 [N,H,W,3] on current device')
                         lib.graph_start_shared.argtypes=[I,I,I,F,P,I]
                         rc=lib.graph_start_shared(w,h,k,args.threshold,sink.data_ptr(),n)
-                    if rc:raise RuntimeError(f'Graph initialization failed ({rc})')
+                    if rc:raise frontend_error(rc,f'Graph initialization failed ({rc})')
                 if im.shape!=(h,w,3):raise ValueError(f'Mixed dimensions at {files[i]}')
                 rc=lib.graph_submit(i,im.ctypes.data)
-                if rc:raise RuntimeError(f'Upload failed on image {i} ({rc})')
+                if rc:raise frontend_error(rc,f'Upload failed on image {i} ({rc})')
                 if online is not None:online.push(lib,i)
                 del im
         submitted=perf_counter()

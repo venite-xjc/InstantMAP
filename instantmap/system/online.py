@@ -217,7 +217,9 @@ async def offer_next(ws):
         return
     info=task.metrics
     state='processing'
-    if info.get('offline_sfm_failed'):
+    if info.get('offline_memory_error') or info.get('resume_memory_error'):
+        state='memory_error'
+    elif info.get('offline_sfm_failed'):
         state='sfm_failed'
     elif info.get('state')=='error' or info.get('offline_state') in ('failed','skipped'):
         state='failed'
@@ -350,6 +352,7 @@ async def updates(ws,lock):
 
 @app.websocket('/ws/view')
 async def view(ws:WebSocket):
+    global paired_run,pickup
     status=None
     lock=asyncio.Lock()
     try:
@@ -393,6 +396,19 @@ async def view(ws:WebSocket):
                         bound.phone_refit=settings
                     async with lock:
                         await ws.send_json(dict(type=op,id=uid,phone_refit=settings))
+                elif op=='retry_offline':
+                    if jobs.busy or jobs.active_capture():
+                        raise ValueError('GPU in use')
+                    if bound and bound.finish.is_set():
+                        finish_capture('ended')
+                    if bound:raise ValueError('Camera is busy')
+                    settings=phone_refit.validate(msg,jobs.pgsr)
+                    rid=hub.retry_offline(msg,settings)
+                    if paired_run==msg['run_id']:
+                        paired_run=rid
+                        pickup=None
+                    async with lock:
+                        await ws.send_json(dict(type=op,id=uid,run_id=rid,round=msg['round']))
                 elif op=='rerun':
                     task=hub.current
                     if (bound or jobs.busy or jobs.active_capture() or not task or task.stop.is_set()

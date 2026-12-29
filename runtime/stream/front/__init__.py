@@ -11,6 +11,7 @@ from pathlib import Path
 import threading
 
 import numpy as np
+from instantmap.sfm._cuda import frontend_error
 
 _owner = threading.Lock()
 
@@ -30,7 +31,7 @@ def _load():
 
 def _check(rc, name):
     if rc:
-        raise RuntimeError(f'{name} failed with status {rc}')
+        raise frontend_error(rc, f'{name} failed with status {rc}')
 
 
 class Front:

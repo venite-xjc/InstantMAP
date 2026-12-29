@@ -218,6 +218,9 @@ def publish(info):
     preview_errors = info.pop('preview_errors', None)
     pickup = info.pop('pickup_review', None)
     offline_info = info.pop('offline_guidance', None)
+    if info.get('offline_memory_error') or info.get('resume_memory_error'):
+        info.pop('guidance', None)
+        return
     variant = info.get('variant')
     frames = info.get('frame_ids') or []
     if info.get('resume_sfm_failed') or info.get('offline_sfm_failed'):

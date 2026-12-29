@@ -1,5 +1,6 @@
 """Image storage accounting. This module intentionally has no CUDA imports."""
 from operator import index
+import re
 
 
 def image_bytes(width, height, rows):
@@ -33,22 +34,44 @@ def gpu_memory():
         return {}
 
 
+# Older matcher libraries returned __LINE__ (e.g. device_match status 62).
+# Match their allocator diagnostic, never the line number or a bare CPU OOM.
+_CUDA_OOM = re.compile(
+    r'cudaErrorMemoryAllocation|CUDA_ERROR_OUT_OF_MEMORY|CUBLAS_STATUS_ALLOC_FAILED'
+    r'|torch\.OutOfMemoryError: CUDA'
+    r'|(?:CUDA(?: runtime)?(?: error(?: *(?:2|\(2\)))?)?|GPU verification)[: \t]+out of memory'
+    r'|\b(?:cudaMalloc(?:Async|Pitch|Managed)?|(?:sim|ptr|links|best|scores|desc|input|pairs)\.alloc)'
+    r'\([^\r\n]{0,512}\)(?: failed)?:[ \t]*out of memory',
+    re.IGNORECASE,
+)
+
+
 def cuda_oom(error):
-    """Recognize CUDA diagnostics without mistaking CPU allocation errors for VRAM."""
-    text=str(error).lower()
-    return any(token in text for token in ('cuda out of memory','cuda error: out of memory',
-                                            'cudaerrormemoryallocation','cuda_error_out_of_memory',
-                                            'torch.outofmemoryerror: cuda'))
+    """Recognize CUDA diagnostics, including a matcher exception masked by cleanup."""
+    seen = set()
+    while error is not None and id(error) not in seen:
+        if _CUDA_OOM.search(str(error)):
+            return True
+        if not isinstance(error, BaseException):
+            break
+        seen.add(id(error))
+        error = error.__cause__ or error.__context__
+    return False
 
 
 def worker_oom(log):
+    """Scan one failed attempt, even when its traceback displaced the original error."""
     try:
         with log.open('rb') as f:
-            f.seek(0,2)
-            f.seek(max(0, f.tell()-16384))
-            return cuda_oom(f.read().decode('utf8','replace'))
+            overlap = b''
+            while block := f.read(64 << 10):
+                data = overlap + block
+                if cuda_oom(data.decode('utf8','replace')):
+                    return True
+                overlap = data[-1024:]
     except OSError:
-        return False
+        pass
+    return False
 
 
 def block_runs(keys, slots, size):

@@ -59,7 +59,12 @@ struct Pinned {
         if(capacity>=size)return 0;
         clear();
         size=(size+4194303)&~size_t(4194303);
-        TRY(cudaMallocHost(&ptr,size));
+        // A pinned host allocation failure is not evidence of VRAM exhaustion.
+        auto status=cudaMallocHost(&ptr,size);
+        if(status!=cudaSuccess){
+            fprintf(stderr,"cudaMallocHost failed: %s\n",cudaGetErrorString(status));
+            return -__LINE__;
+        }
         capacity=size;
         return 0;
     }

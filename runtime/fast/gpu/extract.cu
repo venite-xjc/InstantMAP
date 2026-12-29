@@ -102,7 +102,7 @@ extern "C" int read_match(const int* device,size_t count,int* out){
 }
 
 constexpr int MAX_SIFT=32768;
-#define TRY(expr) do { cudaError_t rc=(expr); if(rc!=cudaSuccess){fprintf(stderr,"%s: %s\n",#expr,cudaGetErrorString(rc));return -__LINE__;} }while(0)
+#define TRY(expr) do { cudaError_t rc=(expr); if(rc!=cudaSuccess)return matcher_error(rc,#expr,-__LINE__); }while(0)
 template<class T> struct Array {
     T *p=nullptr;
     cudaError_t alloc(size_t n){return cudaMalloc(&p,n*sizeof(T));}

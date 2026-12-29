@@ -7,7 +7,7 @@ from concurrent.futures import Future
 from instantmap.system.phone_preview import PreviewFrame
 from collections import deque
 from tempfile import TemporaryDirectory
-import gc,logging,io,json,os,csv
+import gc,logging,io,json,os,csv,secrets
 from PIL import Image
 import torch
 from capture import CLIPS,HERE
@@ -47,6 +47,7 @@ class Task:
         self.entered=False
         self.selection='stream'
         self.extra=self.offline=None
+        self.retry_request=None
         self.publish(dict(state='loading',ready=False,message='正在初始化 GPU'))
         self.rms=0.
 
@@ -88,7 +89,7 @@ class Task:
             count=info.get('offline_inputs',self.phone.incoming)
             if info.get('resume_state') in ('capturing','training','failed'):
                 count=(self.offline.info['offline_inputs'] if self.offline else count)+info.get('resume_count',0)
-            info['offline_required_min_bytes']=offline_minimum(count)
+            info['offline_required_min_bytes']=offline_minimum(info.get('retry_inputs',count))
         info.update(correction_stats(self.corrections))
         if info['state']!='live':info['correction_pending']=False
         if self.phone and self.phone.archive:
@@ -171,6 +172,15 @@ class Task:
             job.launch(self.phone)
             while not self.stop.is_set():
                 self.sample_memory()
+                retry=self.retry_request
+                if retry is not None:
+                    last=None
+                    if self.offline:
+                        extra.request_rerun(retry,retry=True)
+                        self.selection='offline'
+                    else:
+                        failed,job=job,OfflinePass()
+                        job.retry(failed,retry,phone=self.phone)
                 if job.viewer is not None and job.quality_update():
                     last=None
                 if extra.previous and extra.previous.quality_update():
@@ -191,7 +201,7 @@ class Task:
                     self.offline=job
                     self.selection='offline'
                 if self.offline and not extra.pending and not extra.rerun_options:
-                    if extra.phone:
+                    if extra.phone or extra.memory_error:
                         rebuild_dispatch.discard(job.standby)
                         job.standby=None
                     else:
@@ -221,6 +231,8 @@ class Task:
                     if not stream_ready and mark[1] in ('skipped','failed'):
                         new.update(state='error',message=report.info['offline_message'])
                     self.publish(new)
+                if retry is not None:
+                    self.retry_request=None
                 self.deliver(current,(0. if preview and preview.active else .012) if extra.phone else .05)
         finally:
             extra.close()
@@ -324,23 +336,26 @@ class Controller:
 
     def serve(self,standby):
         while not self.shutdown.is_set():
-            if standby and not standby.idle:
+            waiting=self.current
+            if waiting and waiting.metrics.get('offline_memory_error'):
+                waiting.sample_memory()
+                if not self.wake.wait(1.):continue
+            elif standby and not standby.idle and not (waiting and getattr(waiting.phone,'restore_only',False)):
                 try:standby.prime()
                 except Exception:logging.exception('Standby unavailable')
             self.wake.wait()
             self.wake.clear()
             job=self.current
             if job is None or job.stop.is_set():continue
+            memory_error=False
             try:
-                if standby:standby.prime()
+                if standby and not getattr(job.phone,'restore_only',False):standby.prime()
                 job.entered=True
                 job.run(standby)
             except Exception as exc:
                 logging.exception('Reconstruction failed')
                 if cuda_oom(exc):
-                    job.publish(dict(ready=False,state='error',offline_state='failed',
-                        offline_memory_error=True, offline_message='实时建图显存不足，请检查已保存的原图。',
-                        message='实时建图显存不足，请检查已保存的原图。'))
+                    memory_error=True
                 else:
                     job.publish(dict(ready=False,state='error',message='重建未完成，请检查输入画面或重新启动'))
             finally:
@@ -351,6 +366,40 @@ class Controller:
                     job.phone.archive.wait()
                 gc.collect()
                 torch.cuda.empty_cache()
+            if memory_error:
+                if standby:standby.close()
+                job.memory.clear()
+                job.next_memory=0.
+                archive=getattr(job.phone,'archive',None)
+                saved=bool(archive and archive.state=='saved' and archive.saved==job.phone.incoming)
+                count=archive.saved-len(job.phone.excluded) if saved else 0
+                message=('实时建图显存不足。原图已保存，请释放显存后重试。' if count>=3
+                         else '实时建图显存不足，请检查已保存的原图。')
+                job.publish(dict(ready=False,state='error',offline_state='failed',offline_memory_error=True,
+                                 can_retry_offline=3<=count<=4096, retry_inputs=count, retry_id=secrets.token_hex(12),
+                                 offline_message=message,message=message))
+
+    def retry_offline(self, msg, settings):
+        """Retry exactly the failed attempt, once, on the GPU owner thread."""
+        task=self.current
+        if (not task or not task.phone or task.retry_request is not None
+                or type(msg.get('run_id')) is not int or msg['run_id']!=task.i
+                or type(msg.get('round')) is not int or msg['round']!=task.metrics.get('resume_round',0)
+                or not task.metrics.get('can_retry_offline') or not msg.get('retry_id')
+                or msg['retry_id']!=task.metrics.get('retry_id')):
+            raise ValueError('Retry no longer available')
+        if task.stop.is_set():
+            # Live tracking failed before hold(). Reuse only the finished archive.
+            from postcapture import ArchivePhone
+            phone=ArchivePhone(task.phone.archive.id)
+            phone.incoming=task.phone.incoming
+            phone.excluded=task.phone.excluded
+            phone.phone_refit=settings
+            phone.restore_only=True
+            self.change('phone',15,phone)
+        else:
+            task.retry_request=settings
+        return self.current.i
 
     def close(self):
         self.shutdown.set()

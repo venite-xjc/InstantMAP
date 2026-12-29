@@ -46,8 +46,17 @@ static __global__ void select_matches(half* sim,int n,float r2,int* best,int row
     }
 }
 
-#define CUDA(x) do{auto rc=(x);if(rc!=cudaSuccess){fprintf(stderr,"%s failed: %s\n",#x,cudaGetErrorString(rc));return __LINE__;}}while(0)
-#define BLAS(x) do{auto rc=(x);if(rc!=CUBLAS_STATUS_SUCCESS){fprintf(stderr,"%s failed: %d\n",#x,int(rc));return __LINE__;}}while(0)
+// Other errors retain their signed source line. Never infer the CUDA error
+// from that line number in the Python process receiving the match results.
+static constexpr int MATCHER_OOM = -1000002;  // instantmap/sfm/_cuda.py
+static int matcher_error(cudaError_t rc, const char* op, int line) {
+    fprintf(stderr,"%s failed: %s (%s)\n",op,cudaGetErrorString(rc),cudaGetErrorName(rc));
+    return rc == cudaErrorMemoryAllocation ? MATCHER_OOM : line;
+}
+#define CUDA(x) do{auto rc=(x);if(rc!=cudaSuccess)return matcher_error(rc,#x,__LINE__);}while(0)
+#define BLAS(x) do{auto rc=(x);if(rc!=CUBLAS_STATUS_SUCCESS){ \
+    fprintf(stderr,"%s failed: %s (%d)\n",#x,rc==CUBLAS_STATUS_ALLOC_FAILED?"CUBLAS_STATUS_ALLOC_FAILED":"cuBLAS",int(rc)); \
+    return rc==CUBLAS_STATUS_ALLOC_FAILED?MATCHER_OOM:__LINE__;}}while(0)
 template<class T> struct Buf{
     T* p=nullptr;
     cudaError_t alloc(size_t n){return cudaMalloc(&p,n*sizeof(T));}

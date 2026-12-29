@@ -38,6 +38,8 @@
 
 - `stats.phone_refit` 表示服务端当前设置。修改后，桌面通过 `phone_refit` 请求同步，收到确认即生效，各个桌面共享设置。每次停拍时锁定本轮设置，重建期间的修改用于下一轮。若 `catalog.zipdepth_patch` 为真，开启 ZipDepth 后自动附加 `zipdepth_patch=0.5`，离线页、自动停拍、补拍和原位重跑共用该设置。
 - 当 `stats.can_rerun` 为真，手动重跑将 `run_id`、`round` 和当前设置随 `/ws/view` 的 `rerun` 请求发送。服务端将新模型登记为同一手机会话的下一版，保留上一版。手机模型保存用 `/ws/jobs` 的 `export_phone`，传入 `isolate=true`、`run_id` 和 `round`。这两项操作都不替换桌面离线任务。
+- `stats.offline_memory_error` 或 `stats.resume_memory_error` 表示停拍重建或补拍重建时显存不足。此时优先显示显存提示，手机收到 `waiting.status=memory_error` 后等待桌面操作。目录和视频任务使用 `job.memory_error` 标识同类错误。
+- 当 `stats.can_retry_offline` 为真时，桌面显示本轮可重试的照片数 `retry_inputs`。用户释放显存并点击重试后，桌面通过 `/ws/view` 发送 `retry_offline`，携带 `run_id`、`round`（首次为 0）、`retry_id` 和当前训练设置。服务端复用已保存的照片及剔除记录。若 `retry_reload` 为真，训练已完成，桌面隐藏训练选项并提供“重新加载模型”按钮。
 - 离线任务的 `serial` 防止请求作用于过期结果，`model_id` 用于识别保存前后的同一个模型。实时、离线分别记住用户的 SfM 或 3DGS 选择。服务状态通知不负责切换页面。
 - 预览依据当前模型的 `backend` 和服务端 `catalog.render_channels`。InstantPGSR 的高斯视图支持 RGB、深度和法线。手机扫描页只能在最新和上轮离线版查看这些几何通道。切换模型时重置为 RGB。
 - 离线任务用 `picture.params.channel`，手机扫描页用 `render.channel`，取值为 `rgb`、`depth` 或 `normal`。稀疏点云与双击拾取沿用原协议，不发送通道参数。

@@ -27,6 +27,8 @@ const strings = {
   checkLatest: ['请在电脑切回最新离线版，然后在此继续补拍。', 'Select the latest offline model on your computer to add more views.'],
   noMore: ['本轮已达图像上限。请在电脑上保存结果或新建采集。', 'Frame limit reached. Save the result or create a new capture on your computer.'],
   needsCheck: ['暂时无法补拍，请在电脑上检查重建状态。', 'Unable to add views. Check the reconstruction on the computer.'],
+  memoryError: ['电脑显存不足', 'Out of GPU memory'],
+  retryOffline: ['请在电脑上查看已保存的照片，释放显存后重试。', 'Check the saved photos on your computer, free GPU memory, then retry.'],
   sfmFailed: ['SfM 重建失败', 'SfM reconstruction failed'],
   retryScene: ['未建立可靠地图。请在电脑上新建采集，从纹理清晰的区域开始，横移并保持画面重叠。', 'No reliable map. Start a new capture on the computer. Move sideways with overlapping views of a textured area.'],
   retryPickup: ['补拍定位失败，已保留上次模型。先对齐参考图，再缓慢横移。', 'Could not register the new views. The previous model is safe. Match the reference, then move sideways.'],
@@ -437,6 +439,10 @@ function waitForOffer(state) {
   $('retry').hidden = true;
   statusText('connected', 'online');
   label('phoneMode', supplement ? 'completeMore' : 'complete');
+  if (state === 'memory_error') {
+    guide('memoryError','retryOffline','blocked');
+    return;
+  }
   if (state === 'sfm_failed') {
     guide('sfmFailed','retryScene','blocked');
     return;

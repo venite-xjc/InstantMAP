@@ -3,6 +3,7 @@ from time import perf_counter as clock
 boot=clock()
 from pathlib import Path
 import sys, argparse, ctypes as ct, json
+from instantmap.sfm._cuda import frontend_error
 from concurrent.futures import ThreadPoolExecutor
 ROOT=Path(__file__).resolve().parent
 sys.path.insert(0,str(ROOT.parent))
@@ -33,13 +34,14 @@ def extract(files,args):
     xy,colors=[],[]
     with ThreadPoolExecutor(args.threads) as pool:
         images=pool.map(decode,files)
-        if lib.begin_images(len(files),k):raise RuntimeError("GPU descriptor allocation failed")
+        rc=lib.begin_images(len(files),k)
+        if rc:raise frontend_error(rc,"GPU descriptor allocation failed")
         for i,im in enumerate(images):
             h,w=im.shape[:2]
             if not i: dims=w,h
             if dims!=(w,h):raise ValueError("Mixed image dimensions")
             n=fn(im.ctypes.data,w,h,k,args.upsample,args.threshold,i,coords[i].ctypes.data)
-            if n<0:raise RuntimeError(f"SIFT error {n}")
+            if n<0:raise frontend_error(n,f"SIFT error {n}")
             pts=coords[i,:n].astype(np.float64)
             if not np.isfinite(pts).all():raise ValueError(files[i])
             xy.append(pts)
@@ -54,7 +56,7 @@ def match(lib,pairs,n,ratio,coarse=False):
     fn=lib.device_match
     fn.argtypes=[ptr,I,I,F,I,ptr]
     rc=fn(pairs.ctypes.data,len(pairs),n,ratio,coarse,result.ctypes.data)
-    if rc:raise RuntimeError(f"Matching failed {rc}")
+    if rc:raise frontend_error(rc,f"Matching failed {rc}")
     return result
 
 def shortlist(data,n,args):

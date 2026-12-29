@@ -52,7 +52,8 @@ def match(data, pairs, n, ratio):
     err = fn(data.ctypes.data, len(data), data.shape[1], pairs.ctypes.data,
              len(pairs), n, ratio, out.ctypes.data)
     if err:
-        raise RuntimeError(f"CUDA matcher error {err}")
+        from instantmap.sfm._cuda import frontend_error
+        raise frontend_error(err, f"CUDA matcher error {err}")
     return out
 
 

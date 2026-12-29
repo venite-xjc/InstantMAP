@@ -140,8 +140,14 @@ def _archive(directory,name,include_events):
     datetime.strptime(name[:16],'%Y%m%dT%H%M%SZ')
     with _directory(name,directory) as sub:
         meta=_read_json(sub,'capture.json',65536)
+        # A tracker that exited before its final snapshot left no pose counts
+        # in older archives. The independent JPEG writer can still be complete.
+        if (isinstance(meta,dict) and 'registered' not in meta and 'mapped' not in meta
+                and type(meta.get('saved_images')) is int and meta['saved_images']==meta.get('received')):
+            meta.update(registered=0,mapped=0)
         if (not isinstance(meta,dict) or meta.get('format')!='instantnvs-phone-v1'
                 or meta.get('capture_id')!=name or meta.get('state')!='saved'
+                or meta.get('saved_images',meta.get('received'))!=meta.get('received')
                 or any(type(meta.get(k)) is not int or meta[k]<0 for k in _FIELDS)):
             raise ValueError('Incomplete archive')
         events=_read_json(sub,'corrections.json',128*1024**2,header_only=not include_events)
@@ -330,6 +336,8 @@ class Recording:
                                config=dataclasses.asdict(t.s.opt),sfm_finish_ms=t.sfm_finish_ms)
                 if getattr(t.s,'prefix_events',None):
                     write(p/'prefix.json',dump(t.s.prefix_events).encode())
+            elif not self.supplement:
+                initial.update(registered=0,mapped=0)
             write(p/'corrections.json',dump(edits).encode())
             write(p/'background.json',dump(ba).encode())
             initial.update(state='error' if self.error else 'saved',reason=reason,

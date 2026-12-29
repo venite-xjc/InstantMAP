@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 import ctypes as ct
 from time import perf_counter as clock
 import numpy as np
+from instantmap.sfm._cuda import frontend_error
 
 def keep_match(lib,pairs,k,ratio):
     pairs=np.ascontiguousarray(pairs,np.int32)
@@ -14,7 +15,7 @@ def keep_match(lib,pairs,k,ratio):
     fn=lib.keep_match
     fn.argtypes=[ct.c_void_p,ct.c_int,ct.c_int,ct.c_float,ct.POINTER(ct.c_void_p)]
     rc=fn(pairs.ctypes.data,len(pairs),k,ratio,ct.byref(addr))
-    if rc or not addr.value:raise RuntimeError(f'GPU match failed {rc}')
+    if rc or not addr.value:raise frontend_error(rc,f'GPU match failed {rc}')
     return addr.value
 
 

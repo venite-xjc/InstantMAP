@@ -4,11 +4,13 @@ import logging
 from math import isfinite
 import os
 from pathlib import Path
+import secrets
 import subprocess
 import sys
 import tempfile
 from time import perf_counter as clock
 from threading import Lock
+from types import SimpleNamespace
 
 from ingest import Phone
 from memory_guard import gpu_memory, offline_minimum, memory_shortfall, cuda_oom, worker_oom
@@ -102,6 +104,8 @@ class OfflinePass:
         self.quality = view_quality.Report()
         self.awaiting_comparison = False
         self.excluded = frozenset()
+        self.supplement = None
+        self.reload = False
         self.stop_time = None
         self.started = self.output = None
         self.info = dict(offline_state='waiting', offline_message='等待拍摄结束')
@@ -111,15 +115,42 @@ class OfflinePass:
         self.info = dict(self.info, offline_state=state, offline_message=message, **kw)
         print('offline', state, message, kw, flush=True)
 
+    def memory_failure(self, message='离线重建时显存不足。已保留原图，请释放显存后重试。', *, reload=False):
+        self.reload = reload
+        self.close()
+        count = self.info['offline_inputs'] - len(self.excluded)
+        self.update('failed', message, offline_memory_error=True, offline_sfm_failed=False,
+                    can_retry_offline=True, retry_id=secrets.token_hex(12), retry_inputs=count,
+                    retry_reload=reload)
+
+    def retry(self, failed, settings, *, phone=None, parent=None):
+        # The server owns all paths and exclusions. No images or live GPU objects
+        # are held by a retry ticket, and no failed output directory is reused.
+        self.excluded = failed.excluded
+        self.supplement = failed.supplement
+        if failed.reload:
+            self.restore(failed.output, failed.output.parent.parent.name)
+        elif phone is not None:
+            phone.phone_refit = settings
+            phone.ended = clock()
+            self.launch(phone)
+        elif self.supplement:
+            cid, count = self.supplement
+            attempt = SimpleNamespace(archive=SimpleNamespace(id=cid), incoming=count,
+                                      excluded=self.excluded, phone_refit=settings)
+            self.extend(parent, attempt)
+        else:
+            self.extend(parent, rerun=settings, excluded=self.excluded)
+
     def fits(self, count):
         """Block an impossible full pass only after original JPEGs are safe."""
         import torch
         torch.cuda.empty_cache()
         free = gpu_memory().get('gpu_free_bytes')
-        self.info.update(offline_inputs=count, offline_required_min_bytes=offline_minimum(count))
+        self.info['offline_required_min_bytes']=offline_minimum(count)
         msg = memory_shortfall(count, free)
         if msg:
-            self.update('failed', msg, offline_memory_error=True)
+            self.memory_failure(msg)
             return False
         return True
 
@@ -159,7 +190,8 @@ class OfflinePass:
             if not 3 <= n <= 4096:
                 self.update('skipped', '离线重建需要 3 到 4096 张输入图像', offline_sfm_failed=n<3)
                 return
-            excluded=getattr(phone,'excluded',frozenset())
+            self.info['offline_inputs']=n
+            self.excluded=excluded=getattr(phone,'excluded',frozenset())
             if not self.fits(n-len(excluded)):return
             parent = STATE / 'offline_runs' / cid
             parent.mkdir(parents=True, mode=0o700, exist_ok=True)
@@ -177,8 +209,10 @@ class OfflinePass:
             self.submit(phone,run,cmd,env)
             print('offline worker', self.proc.pid, run, flush=True)
             self.update('running', '正在从原图重新估计相机并训练高斯', offline_inputs=n)
-        except Exception:
+        except Exception as exc:
             logging.exception('Could not start offline pass')
+            if cuda_oom(exc) and 'offline_inputs' in self.info:
+                return self.memory_failure()
             self.update('failed', '无法开始离线重建，请检查拍摄存档')
         finally:
             rebuild_dispatch.discard(phone)
@@ -197,7 +231,10 @@ class OfflinePass:
         if (phone is None)==(rerun is None):
             raise ValueError('Expected a pickup or an existing capture set')
         count=parent.info['offline_inputs']+(phone.incoming if phone else 0)
-        excluded=getattr(parent,'excluded',frozenset()) | (getattr(phone,'excluded',None) or excluded or frozenset())
+        self.info['offline_inputs']=count
+        if phone:
+            self.supplement=(phone.archive.id, phone.incoming)
+        self.excluded=excluded=getattr(parent,'excluded',frozenset()) | (getattr(phone,'excluded',None) or excluded or frozenset())
         if not self.fits(count-len(excluded)):return
         run = Path(tempfile.mkdtemp(prefix='resume-', dir=parent.output.parent.parent))
         self.output = run / 'model'
@@ -209,7 +246,6 @@ class OfflinePass:
                '--out',str(self.output)]
         cmd += view_quality.filter_args(excluded)
         if rerun is not None:
-            from types import SimpleNamespace
             ticket=parent.standby or SimpleNamespace()
             ticket.phone_refit=rerun
             self.submit(ticket,run,[*cmd,'--rerun'],env)
@@ -347,11 +383,13 @@ class OfflinePass:
             load_start=clock()
             if code and not published:
                 if worker_oom(self.output.parent/'worker.log'):
-                    self.update('failed','离线重建时显存不足。已保留原图，请释放显存后再重建。',
-                                offline_memory_error=True)
+                    self.memory_failure()
                     return False
                 if (self.output/'rejected.json').is_file():
                     rejection=json.loads((self.output/'rejected.json').read_text())
+                    if rejection.get('code')=='CUDA_OOM':
+                        self.memory_failure()
+                        return False
                     self.update('failed',rejection['reason'],offline_sfm_failed=rejection.get('code')=='SFM_FAILED')
                     return False
                 raise RuntimeError(f'Offline pass exited with {code}, see {self.output.parent}/worker.log')
@@ -422,9 +460,9 @@ class OfflinePass:
                 self.viewer.close()
                 self.viewer = None
             if cuda_oom(exc):
-                self.update('failed','加载离线模型时显存不足，原图和离线输出均已保留。',offline_memory_error=True)
+                self.memory_failure('加载离线模型时显存不足。原图和模型已保留，请释放显存后重试。', reload=True)
             else:
-                self.update('failed', '离线重建失败，请检查原图的重叠程度或服务日志')
+                self.update('failed', '离线重建失败，请检查服务日志')
             return False
 
     def prepare_rerun(self, options):

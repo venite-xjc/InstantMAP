@@ -17,13 +17,9 @@ from time import perf_counter as now
 import numpy as np
 
 from lineage import sources, archive, EXTRA, RUNS
-from offline_worker import reconstruct, export, write_json, link_directory, reject_sfm, timeline_quality
+from offline_worker import reconstruct, export, write_json, link_directory, report_failure, Rejected, timeline_quality
 from pose_review import SfmFailure
 from view_quality import checked_ids, exclusions
-
-
-class Rejected(Exception):
-    pass
 
 
 def centers(T):
@@ -283,11 +279,9 @@ def main(argv=None):
     args.out.mkdir(mode=0o700,parents=True,exist_ok=False)
     try:
         run(args.parent, args.out, args.supplement, args.exclude)
-    except SfmFailure as error:
-        reject_sfm(args.out, error)
-    except Rejected as error:
-        write_json(args.out/'rejected.json', dict(reason=str(error)))
-        raise SystemExit(str(error))
+    except Exception as error:
+        report_failure(args.out, error)
+        raise
 
 
 if __name__ == '__main__':

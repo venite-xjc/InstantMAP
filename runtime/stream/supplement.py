@@ -11,7 +11,7 @@ from ingest import Phone
 from lineage import EXTRA, sources
 from postcapture import OfflinePass
 import rebuild_dispatch
-from memory_guard import gpu_memory
+from memory_guard import gpu_memory, cuda_oom
 from recording import Recording, CaptureError, write, dump
 
 
@@ -67,6 +67,7 @@ class Continuation:
     def __init__(self):
         self.phone = self.pending = self.previous = self.preview = None
         self.rerun_options = None
+        self.failed_pass = None
         self.state = 'ready'
         self.message = ''
         self.memory_error = False
@@ -75,7 +76,7 @@ class Continuation:
         self.timer = self.elapsed = 0.
 
     def begin(self, frame, ref, limit, parent):
-        if self.phone or self.pending or self.rerun_options or limit < 3:
+        if self.phone or self.pending or self.rerun_options or self.failed_pass or limit < 3:
             raise ValueError('Not available')
         self.phone = Pickup(frame, ref, limit, parent)
         self.sfm_failed = False
@@ -84,13 +85,15 @@ class Continuation:
         self.elapsed = 0.
         return self.phone
 
-    def request_rerun(self, settings, *, excluded=None):
+    def request_rerun(self, settings, *, excluded=None, retry=False):
         """Queue one solve for the owner thread. Publish the options last."""
         if self.phone or self.pending or self.rerun_options or self.state=='training':
             raise ValueError('Already rebuilding')
+        if retry != (self.failed_pass is not None):
+            raise ValueError('Rebuild request changed')
         self.memory_error = self.sfm_failed = False
         self.timer, self.elapsed = clock(), 0.
-        self.count = 0
+        if not retry:self.count = 0
         self.rerun_excluded = excluded
         self.state, self.message = 'training', '正在用当前场景的全部原图重新优化'
         self.rerun_options = dict(settings)
@@ -99,6 +102,8 @@ class Continuation:
         rebuild_dispatch.discard(self.phone)
         if self.pending:
             self.pending.close()
+            if self.memory_error:
+                self.failed_pass = self.pending
             self.pending = None
         self.phone = None
         self.rerun_options = None
@@ -108,7 +113,11 @@ class Continuation:
         try:
             if self.rerun_options and self.pending is None:
                 self.pending = OfflinePass()
-                self.pending.extend(current,rerun=self.rerun_options,excluded=self.rerun_excluded)
+                if self.failed_pass:
+                    failed, self.failed_pass = self.failed_pass, None
+                    self.pending.retry(failed,self.rerun_options,parent=current)
+                else:
+                    self.pending.extend(current,rerun=self.rerun_options,excluded=self.rerun_excluded)
             if self.phone:
                 incoming = self.phone
                 rebuild_dispatch.prepare(incoming,lambda:gpu_memory().get('gpu_free_bytes',0))
@@ -149,22 +158,30 @@ class Continuation:
                     self.memory_error = self.pending.info.get('offline_memory_error',False)
                     self.sfm_failed = self.pending.info.get('offline_sfm_failed',False)
                     self.fail(self.pending.info['offline_message'])
-        except Exception:
+        except Exception as exc:
             logging.exception('Failed to continue scene')
+            if cuda_oom(exc) and self.pending and 'offline_inputs' in self.pending.info:
+                self.pending.memory_failure()
+                self.memory_error = True
+                return self.fail(self.pending.info['offline_message'])
             self.fail('重跑失败，已保留当前模型，请检查服务日志' if self.rerun_options else
-                      '离线重建失败，原模型保留。请检查画面重叠和原图存档')
+                      '离线重建失败，原模型保留。请检查服务日志')
 
     def stats(self, selected, current):
         p = self.phone
         live=self.preview.stats() if self.preview else dict(pickup_available=False,pickup_id=None)
+        failed = self.failed_pass
+        if failed and self.memory_error:
+            live.update(can_retry_offline=True, retry_id=failed.info['retry_id'],
+                        retry_inputs=failed.info['retry_inputs'], retry_reload=failed.reload)
         return dict(**live,resume_state=self.state, resume_message=self.message or current.info.get('quality_warning',''),
                     resume_memory_error=self.memory_error, resume_sfm_failed=self.sfm_failed,
                     resume_count=p.incoming if p else self.count, resume_round=current.round,
                     resume_inliers=p.inliers if p else 0, resume_elapsed_s=round(self.elapsed,1),
                     previous_available=self.previous is not None,
                     rerunning=bool(self.rerun_options),
-                    can_rerun=not (p or self.pending or self.rerun_options or self.state=='training'),
-                    can_resume=(selected=='offline' and not p and not self.pending and not self.rerun_options and
+                    can_rerun=not (p or self.pending or self.rerun_options or failed or self.state=='training'),
+                    can_resume=(selected=='offline' and not p and not self.pending and not self.rerun_options and not failed and
                                 current.info['offline_inputs'] <= 4093))
 
     def close(self):

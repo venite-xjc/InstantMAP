@@ -10,6 +10,7 @@ import sys
 import tempfile
 import time
 import traceback
+from runtime.stream.memory_guard import cuda_oom
 
 PREFIX = b'IMAP_WORKER '
 
@@ -83,7 +84,7 @@ def serve():
                 emit('completed')
             except Exception as exc:
                 traceback.print_exc()
-                emit('failed',message=str(exc)[:360])
+                emit('failed',message='CUDA out of memory' if cuda_oom(exc) else str(exc)[:360])
                 return  # Never reuse native state after an error.
 
 
@@ -101,17 +102,22 @@ class Worker:
 
     async def _read(self,until,status=None):
         p=self.proc
+        oom=False
         while True:
             line=await p.stdout.readline()
             if not line:
+                if oom:raise RuntimeError('CUDA out of memory')
                 raise RuntimeError(f'Offline worker exited ({await p.wait()})')
             self.on.write(line)
             if not line.startswith(PREFIX):
+                if not oom:
+                    oom=cuda_oom(line.decode('utf8','replace'))
                 continue
             event=json.loads(line[len(PREFIX):])
             kind=event.pop('kind')
             if kind==until:return
-            if kind=='failed':raise RuntimeError(event['message'])
+            if kind=='failed':
+                raise RuntimeError('CUDA out of memory' if oom else event['message'])
             if kind=='progress' and status is not None:status.update(event)
 
     async def _stop(self):

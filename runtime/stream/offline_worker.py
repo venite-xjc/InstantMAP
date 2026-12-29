@@ -13,6 +13,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import time
 from archive_images import pictures
+from memory_guard import cuda_oom
 from instantmap.sfm.offline.native import _recoverable as connected_subset
 from pose_review import SfmFailure, check_cameras, review
 from view_quality import exclusions
@@ -47,14 +48,26 @@ def timeline_quality(scan, out, images):
     return scan(out, images)
 
 
-def reject_sfm(out, error):
-    """Publish one structured failure before the worker exits, including on warm starts."""
-    write_json(out / 'rejected.json', dict(code='SFM_FAILED', reason=error.reason))
-    raise SystemExit(str(error))
+class Rejected(Exception):
+    """Invalid capture history or inputs, without a geometry diagnosis."""
+
+
+def report_failure(out, error):
+    """Publish a typed rejection before cleanup. Keep the CUDA traceback in worker.log."""
+    if cuda_oom(error):
+        write_json(out/'rejected.json', dict(code='CUDA_OOM', reason='显存不足，请释放显存后重试。'))
+    elif isinstance(error, SfmFailure):
+        write_json(out/'rejected.json', dict(code='SFM_FAILED', reason=error.reason))
+        raise SystemExit(str(error))
+    elif isinstance(error, Rejected):
+        write_json(out/'rejected.json', dict(reason=str(error)))
+        raise SystemExit(str(error))
 
 
 def retry_subset(error, paths, sfm):
     """Recover only from known geometry failures. Preserve CUDA and training errors."""
+    if cuda_oom(error):
+        return None
     if isinstance(error, SfmFailure):
         return [p for p in paths if p.name not in error.excluded]
     text = str(error)
@@ -259,8 +272,9 @@ def main(argv=None):
             result['sfm_s'] += result['retry_s']
             result['total_s'] += result['retry_s']
             result['export_s'] = time.perf_counter() - start
-    except SfmFailure as error:
-        reject_sfm(args.out, error)
+    except Exception as error:
+        report_failure(args.out, error)
+        raise
     finally:
         joint10.sfm10.close()
         j.engine.close()

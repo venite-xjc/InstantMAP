@@ -10,6 +10,7 @@ import time
 import traceback
 
 from runtime.stream import phone_refit
+from runtime.stream.memory_guard import cuda_oom
 
 from .pipeline import check_distortion, destination, zipdepth_options
 from .capabilities import discover, zipdepth_status
@@ -121,6 +122,7 @@ class Jobs:
 
     def active_capture(self):
         job=self.hub.current
+        if getattr(job,'retry_request',None) is not None:return True
         return bool(job and job.metrics.get('state')!='error' and (
                  getattr(getattr(job,'extra',None),'rerun_options',None) or
                  job.metrics.get('state') in ('live','loading','waiting') or
@@ -474,6 +476,7 @@ class Jobs:
                 # A failed edit or cancellation must not destroy the preview.
                 self.serial+=1
                 self.status=dict(original,serial=self.serial,
+                                 memory_error=not self.status.get('cancel') and cuda_oom(exc),
                                  exclude_error='' if self.status.get('cancel') else str(exc)[:360])
                 if target and target.parent==Path(self.scratch.name) and target!=self.current:
                     await asyncio.to_thread(shutil.rmtree,target,True)
@@ -482,7 +485,7 @@ class Jobs:
                 self.status=dict(state='cancelled')
                 return
             traceback.print_exc()
-            self.status=dict(state='failed',error=str(exc)[:360])
+            self.status=dict(state='failed',error=str(exc)[:360],memory_error=cuda_oom(exc))
 
     async def close(self):
         self.resetting=True

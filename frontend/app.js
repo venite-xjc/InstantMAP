@@ -193,8 +193,19 @@ home:['首页','Home'],quickHelp:['入门指南','Quick guide'],
  reuseHelp:['手机上可直接开始补拍。默认参考最后一个已注册视角，也可选择相机发送参考图。','Tap Add views on your phone. The last registered view is suggested. Choose a different camera to update the reference.'],
  sendRef:['发送所选参考图','Send selected view'],sentRef:['已更新手机参考图','Phone reference updated'],otherDevice:['换手机扫码补拍','Pair another phone'],
  unpair:['解除配对','Unpair'],vram:['可用 / 总显存','Free / total VRAM'],
- lowMemory:['当前余量不足以容纳全部离线图像，请先保存照片并释放显存。','Free VRAM is below the offline image minimum. Save the photos and free GPU memory.'],
- noMemory:['离线重建显存不足，原图仍已保存。','Offline rebuild ran out of GPU memory. Photos remain saved.'],
+ lowMemory:['当前显存不足以载入全部照片。','There is not enough free GPU memory to load all the photos.'],
+ noMemory:['本轮无法直接重试。请检查已保存的原图，释放显存后从离线重建打开。','This scan cannot be retried here. Check the saved photos, free GPU memory, then open them in Offline.'],
+ outOfMemory:['显存不足','Out of GPU memory'],
+ retryOffline:['重试离线重建','Retry offline'],
+ retryLoad:['重新加载模型','Reload model'],
+ retryLoadHint:['模型已保存。释放显存后可直接重新加载，无需再次训练。','Your model is saved. Free GPU memory and reload it without retraining.'],
+ retryPhotos:['原图已保留。释放显存后可直接重试，无需重新拍摄。','Your photos are saved. Free GPU memory and retry without rescanning.'],
+ retryMore:['本轮照片和上一版模型均已保留。释放显存后可继续用这批照片重建。','Your photos and previous model are saved. Free GPU memory and retry with these photos.'],
+ retrySettings:['重试时将使用当前设置。','The retry will use these settings.'],
+ retryStarted:['正在用已保存的照片重建。','Rebuilding from saved photos.'],
+ retryBatch:['重试重建','Retry reconstruction'],
+ freeGPU:['请等待其他 GPU 任务结束，或关闭暂时不用的 GPU 应用，释放显存后再试。','Wait for other GPU tasks to finish or close unused GPU apps, then retry.'],
+ checkLogs:['请查看服务端日志。','Check the server logs for details.'],
  latestOnly:['请切回最新离线版继续补拍。','Switch to the latest offline model to add views.'],
  imageLimit:['本场景已达采集上限，请保存模型后新建采集。','This scene reached the capture limit. Save the model and start a new scene.'],
  offline:['离线重建','Offline'], live:['手机扫描','Phone scan'], sparse:['SfM 点云','SfM cloud'], cams:['显示相机与轨迹','Show camera path'],grid:['地面网格','Ground grid'],center:['重置视角','Reset view'],full:['切换全屏','Toggle full screen'],in:['放大','Zoom in'],out:['缩小','Zoom out'],camera:['相机','Camera'],play:['播放 / 暂停','Play / pause'],back:['上一帧','Previous'],next:['下一帧','Next'],follow:['跟随最新相机','Follow latest'],hints:['双击设中心 · 拖动旋转 · R 复位','Double-click to focus · Drag to rotate · R to reset'],
@@ -478,6 +489,8 @@ for(const el of [$('cloud'),$('gs')])for(const evt of ['pointerdown','wheel','db
 const streaming=()=>live.state==='live'||live.resume_state==='capturing';
 const building=()=>['running','loading'].includes(live.offline_state)||live.resume_state==='training';
 const occupied=()=>streaming()||building()||['loading','waiting'].includes(live.state);
+const memoryFailure=()=>!building()&&!!(live.offline_memory_error||live.resume_memory_error);
+const retryAvailable=()=>!!live.can_retry_offline&&!occupied();
 const dataReady=()=>online?live.ready:job.state==='ready'||(job.state==='saving'&&!!job.metrics);
 const metrics=()=>online?live:job.metrics||{};
 const key=()=>online?['phone',live.run_id,live.variant,live.resume_round,live.variant==='pickup'?live.pickup_id:''].join('/'):
@@ -490,7 +503,7 @@ const review=createReview({
     key:context,ids,frame,lang,online,sparse:kind==='sfm',ready:!home&&!!dataReady(),
     supported:online?live.view_quality:cat.view_quality,gaussians:!!metrics().gaussians,
     liveEdit:online?live.can_exclude:undefined,qualityPending:online&&!!live.quality_pending,
-    streaming:online&&streaming(),busy:online?building()||modeBusy(job)||rerunPending||!!refitPending||!!pendingVariant:pending||modeBusy(job)||occupied(),
+    streaming:online&&streaming(),busy:online?building()||retryAvailable()||modeBusy(job)||rerunPending||!!refitPending||!!pendingVariant:pending||modeBusy(job)||occupied(),
     input:!online&&$('source').dataset.path||'',serial:job.serial,
     target:online?{run_id:live.run_id,round:live.resume_round??0,variant:live.variant||'stream',
       ...(live.variant==='pickup'?{pickup_id:live.pickup_id}:{})}:null
@@ -609,10 +622,14 @@ function placeholder(){
   if(ready){
     title=tr('loading');
   }else if(online){
-    if(lost||live.state==='error'){
-      const failed=live.guidance?.state!=='lost';
+    if(memoryFailure()){
+      title=tr('outOfMemory');desc=tr('freeGPU');art='gpu';
+    }else if(!building()&&(lost||live.offline_sfm_failed||live.resume_sfm_failed)){
+      const failed=liveState()==='sfmFailed';
       title=tr(failed?'sfmFailed':'trackingLost');
       desc=tr(failed?'guideFailed':'guideLost');art='target';
+    }else if(!occupied()&&(live.state==='error'||live.offline_state==='failed')){
+      title=tr('offlineFailed');desc=(!lang&&live.offline_message)||tr('checkLogs');art='stack';
     }else if(occupied()){
       step=building()?2:1;
       title=tr(building()?'training':streaming()?'capturing':live.state==='loading'?'loading':'waiting');
@@ -627,6 +644,8 @@ function placeholder(){
   }else if(busy){
     title=job.detail==='ZipDepth'?'ZipDepth':tr(job.stage||job.state);
     desc=tr('phaseBusy');art='stack';step=2;
+  }else if(job.state==='failed'&&job.memory_error){
+    title=tr('outOfMemory');desc=tr('freeGPU');art='gpu';
   }else if(job.state==='failed'){
     title=tr('error');desc=job.error||tr('failure');art='target';
   }else{
@@ -643,7 +662,7 @@ function placeholder(){
   box.classList.toggle('processing',ready||(!online&&busy)||(online&&building()));
   one('#stageIntro strong').textContent=title;
   one('#stageIntro small').textContent=desc||'';
-  const pick=!online&&!ready&&!busy;
+  const pick=!online&&!ready&&!busy&&!(job.memory_error&&path);
   show('stageAction',pick);
   if(pick){
     button.querySelector('span').textContent=tr(path?'changeFiles':'pickFiles');
@@ -670,6 +689,7 @@ function modeHints(){
 function taskActions(){
   const path=($('source').dataset.path||'').trim();
   const busy=modeBusy(job);
+  one('#run span').textContent=tr(busy?'cancel':job.state==='failed'&&job.memory_error&&path?'retryBatch':'run');
   $('browse').disabled=busy||pending||!api.connected;
   $('run').disabled=pending||rerunPending||occupied()||job.state==='saving'||!api.connected||(!path&&!busy);
   $('resetBatch').disabled=pending||!api.connected;
@@ -867,7 +887,7 @@ function renderHome() {
     $('startStorage').title=cat.locations.state;
   }
   show('resumeJob',busy||job.state==='ready'||!!$('source').dataset.path);
-  show('resumePhone',!!(live.ready||live.phone_connected||live.phone_paired||occupied()));
+  show('resumePhone',!!(live.ready||live.phone_connected||live.phone_paired||occupied()||retryAvailable()));
   text('resumeJobText',[tr('returnJob'),job.name].filter(Boolean).join(' · '));
   text('resumePhoneText',tr('returnLive')+' · '+tr(liveState()));
   show('record',streaming());
@@ -951,7 +971,8 @@ function lines(el,values){
 }
 function liveState(){
   if(building())return 'training';
-  if(live.guidance?.state==='failed')return 'sfmFailed';
+  if(memoryFailure())return 'outOfMemory';
+  if(live.offline_sfm_failed||live.resume_sfm_failed||live.guidance?.state==='failed')return 'sfmFailed';
   if(live.guidance?.state==='lost')return 'trackingLost';
   if(streaming())return 'capturing';
   if(['skipped','failed'].includes(live.offline_state)||live.resume_state==='failed')return 'offlineFailed';
@@ -965,7 +986,7 @@ const canRefit=()=>live.phone_refit&&cat.backends?.includes('instantpgsr')&&
   cat.pgsr_presets?.includes('fast')&&cat.pgsr_presets.includes('full');
 function renderRefit(){
   const enabled=canRefit();
-  show('refitSettings',!!live.phone_refit);
+  show('refitSettings',!!live.phone_refit&&!(retryAvailable()&&live.retry_reload));
   if(!live.phone_refit){refitSnapshot='';return}
   $('refitTrainer').disabled=!enabled;
   for(const option of $('refitTrainer').options){
@@ -994,7 +1015,7 @@ function renderRefit(){
   $('refitWeight').disabled=!zip||!$('refitZip').checked;
   show('refitZipField',!$('refitWeight').disabled);
   $('refitSettings').setAttribute('aria-busy',String(!!refitPending));
-  const label=tr(refitPending?'refitSaving':building()?'refitNext':live.can_rerun?'rerunHint':'refitHint');
+  const label=tr(refitPending?'refitSaving':building()?'refitNext':retryAvailable()?'retrySettings':live.can_rerun?'rerunHint':'refitHint');
   if($('refitHint').textContent!==label)text('refitHint',label);
 }
 function hasDistortion(){return Number.isFinite(cat.pgsr_distortion_default)}
@@ -1071,8 +1092,9 @@ function inspectView(item){
   updateGuidance();
 }
 function updateGuidance(){
-  const g=online&&live.guidance;
-  const final=online&&!occupied()&&live.variant==='offline';
+  const reviewPose=online&&!memoryFailure()&&!building();
+  const g=reviewPose&&live.guidance;
+  const final=reviewPose&&!occupied()&&live.variant==='offline';
   const fallback=final&&!g?live.weak_views?.map(x=>({...x,reason:'photo',patch_psnr:x.psnr})):null;
   const items=(g?.items||fallback||[]).slice(0,5);
   const failed=g?.state==='failed', lost=g?.state==='lost';
@@ -1118,10 +1140,11 @@ function updateGuidance(){
   text('guideNote',g?.rejected?tr('guideRejected'):'');
 }
 function streamPanel(){
-  const done=live.offline_state==='ready', busy=occupied();
+  const done=live.offline_state==='ready', busy=occupied(), retry=retryAvailable();
   const status=liveState();
-  text('mobileState',tr(!mobile?'noPhone':status));
-  $('mobileState').dataset.state=mobile?status:'inactive';
+  const showState=mobile||retry||memoryFailure()||building();
+  text('mobileState',tr(showState?status:'noPhone'));
+  $('mobileState').dataset.state=showState?status:'inactive';
   show('phoneEndpoint',!!live.mobile||!!live.mobile_managed);
   text('phoneOrigin',live.mobile||'');
   show('refreshMobile',!!live.mobile_managed);
@@ -1133,7 +1156,7 @@ function streamPanel(){
   }
   if(live.state==='stopped'&&live.phone_connected)help=tr('startOver');
   const paired=live.phone_connected||live.phone_reusable||live.phone_paired;
-  const connect=!busy&&!done&&!live.ready&&!live.phone_connected&&live.state==='stopped';
+  const connect=!retry&&!busy&&!done&&!live.ready&&!live.phone_connected&&live.state==='stopped';
   const info=$('connectionInfo');
   show('connectionInfo',paired||!!live.mobile||!!live.mobile_managed);
   const section=connect?'setup':busy?'busy':'session';
@@ -1151,7 +1174,7 @@ function streamPanel(){
   one('#pair span').textContent=tr(connect?'showQR':'pair');
   text('sessionNote',tr(live.phone_connected?'paired':'sleeping')+
       (live.phone_reference!=null&&!busy?' · #'+live.phone_reference:''));
-  show('otherDevice',done&&!busy&&live.can_resume&&live.phone_reusable);
+  show('otherDevice',done&&!busy&&!retry&&live.can_resume&&live.phone_reusable);
   one('#extend span').textContent=tr(live.phone_reusable?'sendRef':'extend');
   if(live.quality_warning&&done&&!busy&&live.variant==='offline')help+=' '+(lang?'Earlier views lost quality in this round. Compare the previous offline model.':live.quality_warning);
   if(live.resume_state==='failed')help=lang?tr('rerunFailed'):live.resume_message;
@@ -1160,15 +1183,24 @@ function streamPanel(){
     else if(live.quality_failed)help+=' '+tr('scanFailed');
   }
   if(building()&&Number.isFinite(live.rebuild_elapsed_s))help+=' · '+secs(live.rebuild_elapsed_s);
+  if(memoryFailure()){
+    const hint=live.retry_reload?'retryLoadHint':live.resume_memory_error?'retryMore':'retryPhotos';
+    help=tr(retry?hint:'noMemory');
+  }
   text('phoneHelp',help);
   renderRefit();
-  show('pair',!busy&&!done&&(!live.phone_connected||live.offline_state==='failed'||live.offline_state==='skipped'||live.state==='error'));$('pair').disabled=!mobile||!phone.connected||modeBusy(job);
+  show('pair',!retry&&!busy&&!done&&(!live.phone_connected||live.offline_state==='failed'||live.offline_state==='skipped'||live.state==='error'));$('pair').disabled=!mobile||!phone.connected||modeBusy(job);
+  show('retryOffline',retry);
+  const count=live.retry_inputs;
+  one('#retryOffline span').textContent=tr(live.retry_reload?'retryLoad':'retryOffline')+(count>0?' · '+num(count)+(lang?' photos':' 张'):'');
+  $('retryOffline').disabled=!phone.connected||modeBusy(job)||rerunPending||!!refitPending||!live.phone_refit||
+    (live.phone_refit.backend==='instantpgsr'&&!canRefit());
   show('finish',streaming());show('resume',done);
-  show('extend',!busy);
-  show('rerun',done&&!busy);
+  show('extend',!busy&&!retry);
+  show('rerun',done&&!busy&&!retry);
   $('extend').disabled=!mobile||!live.can_resume||!ids.length||modeBusy(job)||rerunPending;
   $('otherDevice').disabled=$('extend').disabled;
-  $('fresh').disabled=!phone.connected||!Number.isInteger(live.run_id);
+  $('fresh').disabled=!phone.connected||!Number.isInteger(live.run_id)||rerunPending;
   $('rerun').disabled=!live.can_rerun||!phone.connected||modeBusy(job)||rerunPending||!!refitPending;
   let entries=[['offline','final']];
   for(let v of ['pickup','previous','stream'])if(live[v+'_available'])entries.push([v,v]);
@@ -1205,14 +1237,13 @@ function paint(){
     $('run').dataset.busy=String(busy);
     one('#run i').innerHTML=icon(busy?'x':'play');
   }
-  one('#run span').textContent=tr(busy?'cancel':'run');
   show('record',streaming());
   if(online)streamPanel();
-  const low=live.offline_memory_error||live.resume_memory_error;
+  const low=memoryFailure();
   const free=live.gpu_free_bytes,capacity=live.gpu_total_bytes;
   show('gpuMemory',online&&(low||Number.isFinite(free)&&capacity>0));
   text('memory',Number.isFinite(free)&&capacity>0?(free/2**30).toFixed(1)+' / '+(capacity/2**30).toFixed(1)+' GiB':'–');
-  text('memoryLimit',low?tr('noMemory'):Number.isFinite(free)&&live.offline_required_min_bytes>free?tr('lowMemory'):'');
+  text('memoryLimit',Number.isFinite(free)&&live.offline_required_min_bytes>free?tr('lowMemory'):'');
   const prior=hasPlanes()&&m.zipdepth;
   show('zipReport',!!prior);
   if(prior){
@@ -1530,8 +1561,9 @@ function requestReset(isLive){
 function setJob(next){
   if(next.blank&&!job.blank)resetInputs();
   if(!home&&!online&&next.state!==job.state)$('inspector').scrollTop=0;
-  if(next.state==='failed'&&job.state!=='failed')toast(next.error);
-  if(next.exclude_error&&next.exclude_error!==job.exclude_error)warn(next.exclude_error);
+  if(next.state==='failed'&&job.state!=='failed')toast(next.memory_error?tr('outOfMemory'):next.error);
+  if(next.exclude_error&&next.exclude_error!==job.exclude_error)
+    warn(next.memory_error?tr('outOfMemory')+(lang?'. ':'。')+tr('freeGPU'):next.exclude_error);
   if(next.save_error&&next.save_error!==job.save_error)warn(next.save_error);
   job=next;paint();
 }
@@ -1558,15 +1590,20 @@ async function run(){
   }finally{pending=false;paint()}
 }
 act('run',run);
-act('rerun',async()=>{
-  if(!online||rerunPending||occupied()||!live.can_rerun||modeBusy(job))return;
-  const request={run_id:live.run_id,round:live.resume_round,...refitOptions()};
+async function rebuildPhone(retry){
+  if(!online||!phone.connected||rerunPending||refitPending||occupied()||modeBusy(job))return;
+  if(retry!==retryAvailable()||(!retry&&!live.can_rerun))return;
+  const request={run_id:live.run_id,round:live.resume_round??0,...refitOptions()};
+  const started=retry?(live.retry_reload?'loading':'retryStarted'):'rerunStarted';
+  if(retry&&live.retry_id!=null)request.retry_id=live.retry_id;
   rerunPending=true;paint();
   try{
-    await phone.call('rerun',request);
-    if(online&&live.run_id===request.run_id&&live.resume_round===request.round)toast(tr('rerunStarted'));
+    await phone.call(retry?'retry_offline':'rerun',request);
+    if(online&&live.run_id===request.run_id&&(live.resume_round??0)===request.round)toast(tr(started));
   }finally{rerunPending=false;paint()}
-});
+}
+act('retryOffline',()=>rebuildPhone(true));
+act('rerun',()=>rebuildPhone(false));
 act('save',()=>{
   const capture=online;
   const scene=key();
@@ -1638,6 +1675,7 @@ async function refreshMobile(manual=true){
 }
 act('refreshMobile',()=>refreshMobile());
 async function pairing(resume=false,replace=false){
+  if(retryAvailable())return;
   if(modeBusy(job)||occupied())return warn(tr('noGPU'));
   const args={lang:lang?'en':'zh'};
   if(resume)Object.assign(args,{mode:'resume',reuse:!!live.phone_reusable&&!replace,round:live.resume_round,run_id:live.run_id,frame:ids.includes(frame)?frame:live.frame_ids[0]});
@@ -1674,7 +1712,7 @@ function onState(m){
   const was=occupied(),oldMobile=live.mobile,priorChannels=hasChannels();
   if(m.run_id===live.run_id&&m.variant===live.variant&&m.resume_round===live.resume_round&&!m.frame_ids)m.frame_ids=live.frame_ids;
   if(pendingVariant&&(m.variant===pendingVariant.variant||m.run_id!==live.run_id||performance.now()>pendingVariant.until))pendingVariant=null;
-  if(live.rerunning&&m.resume_state==='failed')toast(tr('rerunFailed'));
+  if(live.rerunning&&m.resume_state==='failed')toast(tr(m.resume_memory_error?'outOfMemory':'rerunFailed'));
   live=m;
   if(typeof m.mobile==='string')mobile=!!m.mobile;
   if((occupied()||live.phone_connected)&&modalMode==='qr')modal.close();
