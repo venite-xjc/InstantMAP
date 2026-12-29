@@ -9,7 +9,7 @@
 <p align="center">
   <b>English</b> · <a href="README.zh-CN.md">简体中文</a>
   <br>
-  <a href="#quick-start">Quick start</a> · <a href="#benchmarks">Benchmarks</a> · <a href="#live-capture">Live capture</a> · <a href="#inside-instantmap">Architecture</a>
+  <a href="docs/INSTALL.md">Installation</a> · <a href="#quick-start">Quick start</a> · <a href="#benchmarks">Benchmarks</a> · <a href="#live-capture">Live capture</a> · <a href="#inside-instantmap">Architecture</a>
 </p>
 
 **InstantMAP** supports both offline and incremental Structure from Motion (SfM) and now includes **InstantPGSR** training and rendering. [Connect your phone](#live-capture) to scan any scene and watch the camera path and 3D map grow in real time.
@@ -57,9 +57,17 @@ In a separate run on all nine Mip-NeRF 360 scenes, InstantMAP recovered the came
 
 ## Quick start
 
-Build on a Linux x86-64 machine with an NVIDIA GPU. We use Python 3.11, CUDA Toolkit 12.8, a C++17 compiler, OpenMP and Eigen 3. The full build also needs Git, libjpeg and libdeflate development headers. Linux, macOS and Windows clients can connect to a remote GPU over SSH. On a Windows workstation, use [WSL2](docs/INSTALL.md#windows) for local GPU reconstruction.
+Start with the [system packages and CUDA setup](docs/INSTALL.md#linux-gpu-host). The full build below runs on a **Linux x86-64 GPU host** with Python 3.11, CUDA Toolkit 12.8 and an NVIDIA GPU with compute capability 8.0 or higher. On Windows, use [WSL2](docs/INSTALL.md#windows). For a remote GPU, SSH into the server first.
 
-From the project root, choose one installation.
+```bash
+mkdir -p "$HOME/code" "$HOME/data"
+git clone https://github.com/venite-xjc/InstantMAP.git "$HOME/code/InstantMAP"
+cd "$HOME/code/InstantMAP"
+CUDA_VISIBLE_DEVICES=0 bash scripts/bootstrap.sh full
+bin/instantmap doctor --gpu 0
+```
+
+The installer creates `.venv`, fetches InstantGS and builds the CUDA extensions. You can now [open the workbench](#live-capture) or reconstruct from the command line. For SfM alone or optional ZipDepth support, **replace the `bootstrap.sh full` line** with one command below.
 
 | What you want | Build command |
 |---|---|
@@ -69,15 +77,14 @@ From the project root, choose one installation.
 | Full build with ZipDepth on PyTorch | `bash scripts/bootstrap.sh full --with-zipdepth` |
 | Full build with ZipDepth and TensorRT | `bash scripts/bootstrap.sh full --with-tensorrt` |
 
-Run `bin/instantmap doctor --gpu 0` to check the installation. For a step-by-step guide, see [Quickstart](docs/QUICKSTART.md).
+On multi-GPU hosts, prefix the build command with `CUDA_VISIBLE_DEVICES=0` to select the target GPU. See the [quickstart](docs/QUICKSTART.md) for more examples.
 
 ### Recover camera poses
 
-Use 3 to 4,096 overlapping, same-size JPEG or PNG photos from one camera. Point `-o` at a new or empty directory.
+Place 3 to 4,096 overlapping, same-size JPEG or PNG photos from one camera in `~/data/scene/images`, or change `-i` to your image folder. Point `-o` at a new or empty directory.
 
 ```bash
-export PATH="$PWD/bin:$PATH"
-instantmap sfm -i ./images -o ./results/garden
+bin/instantmap sfm -i "$HOME/data/scene/images" -o ./results/garden
 ```
 
 Open `results/garden/sparse/0` in COLMAP alongside the original images. It contains `cameras.bin`, `images.bin` and `points3D.bin`. The top-level `metrics.json` records registration, reprojection error and stage timings.
@@ -87,8 +94,8 @@ Open `results/garden/sparse/0` in COLMAP alongside the original images. It conta
 With the full build, `gs` runs SfM and InstantGS on one GPU. It writes the COLMAP model, `cameras.json` and a standard Gaussian PLY under `point_cloud/iteration_<steps>/`.
 
 ```bash
-instantmap gs -i ./images -o ./results/scene
-instantmap gs -i ./walk.mp4 --fps 5 --width 1280 -o ./results/walk
+bin/instantmap gs -i "$HOME/data/scene/images" -o ./results/scene
+bin/instantmap gs -i ./walk.mp4 --fps 5 --width 1280 -o ./results/walk
 ```
 
 Video files use sequential matching automatically. For a directory of frames in filename order, add `--video`. For depth and normals, try `gs --backend instantpgsr` and optionally add `--zipdepth`.
@@ -108,7 +115,7 @@ Install the full build on your GPU workstation. Point `--input-root` at an exist
 bin/instantmap serve --gpu 0 --input-root "$HOME/data" --port 17501 --open
 ```
 
-Or, with the project installed at `~/code/InstantMAP` on a GPU server, run this from your Mac or Linux laptop. Replace `my-gpu-host` with your SSH host.
+Or, with the project installed at `~/code/InstantMAP` on a GPU server, run this from a [local clone on your Mac or Linux laptop](docs/INSTALL.md#remote-gpu). Replace `my-gpu-host` with your SSH host.
 
 ```bash
 bin/instantmap connect my-gpu-host --start --gpu 0 --input-root '~/data' --open

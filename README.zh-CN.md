@@ -9,7 +9,7 @@
 <p align="center">
   <a href="README.md">English</a> · <b>简体中文</b>
   <br>
-  <a href="#快速开始">快速开始</a> · <a href="#速度与质量">速度与质量</a> · <a href="#手机实时建图">手机实时建图</a> · <a href="#模块设计">模块设计</a>
+  <a href="docs/INSTALL.md#中文安装说明">安装指南</a> · <a href="#快速开始">快速开始</a> · <a href="#速度与质量">速度与质量</a> · <a href="#手机实时建图">手机实时建图</a> · <a href="#模块设计">模块设计</a>
 </p>
 
 **InstantMAP** 同时支持离线和增量式 SfM，现已加入 **InstantPGSR** 的训练与渲染支持。用手机扫码连接[工作台](#手机实时建图)，就能扫描任意场景，边拍边建图，实时查看相机轨迹和三维重建结果。
@@ -57,9 +57,17 @@
 
 ## 快速开始
 
-在配备 NVIDIA GPU 的 Linux x86-64 主机上构建。推荐 Python 3.11、CUDA Toolkit 12.8、C++17、OpenMP 和 Eigen 3。完整版还需要 Git、libjpeg 和 libdeflate 开发包。Linux、macOS 和 Windows 客户端都可以通过 SSH 连接远程 GPU 主机。Windows 本机使用 NVIDIA 显卡时，通过 [WSL2 启动](docs/INSTALL.md#windows)重建。
+首次安装请先看[系统依赖与 CUDA 配置](docs/INSTALL.md#中文安装说明)。下面的命令在 **Linux x86-64 GPU 主机** 上安装完整版，需要 Python 3.11、CUDA Toolkit 12.8 和计算能力 ≥ 8.0 的 NVIDIA 显卡。Windows 本机使用 [WSL2](docs/INSTALL.md#windows-本机与远程连接)，使用远程 GPU 时请先 SSH 登录服务器。
 
-进入项目根目录，按需选择一条安装命令。
+```bash
+mkdir -p "$HOME/code" "$HOME/data"
+git clone https://github.com/venite-xjc/InstantMAP.git "$HOME/code/InstantMAP"
+cd "$HOME/code/InstantMAP"
+CUDA_VISIBLE_DEVICES=0 bash scripts/bootstrap.sh full
+bin/instantmap doctor --gpu 0
+```
+
+安装脚本会创建 `.venv`、下载 InstantGS 并编译 CUDA 扩展。安装后可以直接[打开工作台](#手机实时建图)或在命令行重建。只需要 SfM 或想启用 ZipDepth 时，**替换上面的 `bootstrap.sh full` 那一行**，从下表选一条即可。
 
 | 用途 | 安装命令 |
 |---|---|
@@ -69,15 +77,14 @@
 | 完整版加 ZipDepth，使用 PyTorch 推理 | `bash scripts/bootstrap.sh full --with-zipdepth` |
 | 完整版加 ZipDepth 和 TensorRT | `bash scripts/bootstrap.sh full --with-tensorrt` |
 
-安装后运行 `bin/instantmap doctor --gpu 0` 检查环境。依赖版本和常见问题见[安装指南](docs/INSTALL.md)。
+多卡机器可在安装命令前加 `CUDA_VISIBLE_DEVICES=0` 选择编译目标。其他选项见[安装指南](docs/INSTALL.md#选择安装范围)。
 
 ### 从照片恢复相机位姿
 
-把同一相机拍摄的 3 到 4,096 张 JPEG 或 PNG 照片放在一个目录里。照片尺寸应一致，相邻视角应有重叠。输出路径选一个新目录或空目录。
+把同一相机拍摄的 3 到 4,096 张 JPEG 或 PNG 照片放到 `~/data/scene/images`，也可以将 `-i` 改成自己的照片目录。照片尺寸应一致，相邻视角应有重叠。输出路径选一个新目录或空目录。
 
 ```bash
-export PATH="$PWD/bin:$PATH"
-instantmap sfm -i ./images -o ./results/garden
+bin/instantmap sfm -i "$HOME/data/scene/images" -o ./results/garden
 ```
 
 在 COLMAP 中加载原图目录和 `results/garden/sparse/0` 即可查看结果。目录内含 `cameras.bin`、`images.bin` 和 `points3D.bin`。输出根目录下的 `metrics.json` 记录注册率、重投影误差和各阶段耗时。
@@ -87,8 +94,8 @@ instantmap sfm -i ./images -o ./results/garden
 完整版的 `gs` 命令在一张显卡上依次完成 SfM 和 InstantGS 训练。除了稀疏模型，还会导出 `cameras.json` 和标准 3DGS 文件 `point_cloud/iteration_<steps>/point_cloud.ply`。
 
 ```bash
-instantmap gs -i ./images -o ./results/scene
-instantmap gs -i ./walk.mp4 --fps 5 --width 1280 -o ./results/walk
+bin/instantmap gs -i "$HOME/data/scene/images" -o ./results/scene
+bin/instantmap gs -i ./walk.mp4 --fps 5 --width 1280 -o ./results/walk
 ```
 
 视频文件自动启用顺序匹配。对于已按时间顺序命名的帧目录，加上 `--video` 即可。想同时查看深度和法线，可以使用 `gs --backend instantpgsr`，再按需加上 `--zipdepth` 启用单目深度监督。
@@ -108,7 +115,7 @@ instantmap gs -i ./walk.mp4 --fps 5 --width 1280 -o ./results/walk
 bin/instantmap serve --gpu 0 --input-root "$HOME/data" --port 17501 --open
 ```
 
-如果项目安装在远程服务器的 `~/code/InstantMAP`，在 Mac 或 Linux 客户端运行下面的命令，把 `my-gpu-host` 换成自己的 SSH 主机名。
+如果项目安装在远程服务器的 `~/code/InstantMAP`，在 [Mac 或 Linux 客户端的项目目录](docs/INSTALL.md#远程连接)运行下面的命令，把 `my-gpu-host` 换成自己的 SSH 主机名。
 
 ```bash
 bin/instantmap connect my-gpu-host --start --gpu 0 --input-root '~/data' --open
@@ -123,7 +130,7 @@ bin/instantmap connect my-gpu-host --start --gpu 0 --input-root '~/data' --open
 
 在 **首页 → 存储目录** 查看和复制 GPU 主机上的实际路径。通过 **历史场景与任务** 打开场景或清理旧数据。保存的场景和手机采集分开管理，永久删除前可以核对目录、文件数和大小。**清除重置** 会保留已保存的文件。请勿公开配对二维码。详见[安全与数据存储](SECURITY.md)。
 
-[完整安装](docs/INSTALL.md) · [工作台操作与快捷键](docs/USAGE.zh-CN.md) · [显存占用](docs/MEMORY.md)
+[完整安装](docs/INSTALL.md#中文安装说明) · [工作台操作与快捷键](docs/USAGE.zh-CN.md) · [显存占用](docs/MEMORY.md)
 
 ## 模块设计
 
