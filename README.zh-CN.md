@@ -1,59 +1,66 @@
-<h1 align="center">InstantMAP：CUDA加速的SfM及实时NVS重建框架</h1>
+<h1 align="center"><img src="frontend/mark.svg" width="40" height="40" align="center" alt=""> InstantMAP：CUDA 加速的 SfM 及实时 NVS 重建框架</h1>
 
-<h3 align="center">SfM 现在可以在一秒内实现了！</h3>
-
-<p align="center">
-  <img src="docs/assets/banner.svg" width="100%" alt="InstantMAP 相机轨迹与三维点云">
-</p>
+<p align="center"><strong>SfM 仅需 0.698 秒 &nbsp;·&nbsp; 2.56 秒从照片到 3DGS &nbsp;·&nbsp; PSNR 27.51 dB &nbsp;·&nbsp; SSIM 0.821</strong><br>Mip-NeRF 360 &nbsp;·&nbsp; 九个场景平均 &nbsp;·&nbsp; 无需输入相机位姿</p>
 
 <p align="center">
   <a href="README.md">English</a> · <b>简体中文</b>
   <br>
-  <a href="docs/INSTALL.md#中文安装说明">安装指南</a> · <a href="#快速开始">快速开始</a> · <a href="#速度与质量">速度与质量</a> · <a href="#手机实时建图">手机实时建图</a> · <a href="#模块设计">模块设计</a>
+  <a href="#新视角渲染">渲染效果</a> · <a href="#速度与质量">SfM 评测</a> · <a href="#快速开始">快速开始</a> · <a href="#手机实时建图">手机扫描</a> · <a href="docs/INSTALL.md#中文安装说明">安装指南</a>
 </p>
 
-**InstantMAP** 同时支持离线和增量式 SfM，现已加入 **InstantPGSR** 的训练与渲染支持。用手机扫码连接[工作台](#手机实时建图)，就能扫描任意场景，边拍边建图，实时查看相机轨迹和三维重建结果。
+InstantMAP 在 Mip-NeRF 360 上成功注册了**全部 1,940 张照片**。单张 A100 预热后，九个场景都能在**一秒内**恢复相机位姿并生成稀疏点云。
 
-给 InstantMAP 一组照片或一段视频，无需预先提供相机位姿，几秒内就能重建三维场景。你可以从命令行导出 **COLMAP** 稀疏模型，用 **InstantGS** 从新视角浏览场景，或用 **InstantPGSR** 渲染彩色图、深度图和法线图。
+InstantMAP 同时支持**离线 SfM** 和**增量式 SfM**。可以导入照片或视频，也可以[用手机扫码](#手机实时建图)，边拍边看相机轨迹和三维地图。
 
-离线重建和手机扫描都支持[手动剔除视角](docs/USAGE.zh-CN.md#检查和剔除视角)。在 SfM 点云中框选偏离轨迹的相机，或按 PSNR、SSIM 筛选低质量画面。逐帧核对后，用剩余照片重新建图，原图会保留。
+我们把 SfM、[InstantGS](instantmap/instantgs/) 和 [InstantPGSR](instantmap/instantpgsr/) 整合进同一套框架。你可以单独导出 COLMAP 模型，用 InstantGS 实时浏览 3DGS 场景，或用 InstantPGSR 渲染彩色图、深度图和法线图。
 
-[![InstantMAP 英文工作台中的 Garden 轨迹、稀疏点云与分阶段耗时](docs/assets/workbench.jpg)](docs/assets/workbench.jpg)
+## 新视角渲染
 
-*Garden · 185 张照片，32,023 个稀疏点。切到 [3DGS 视图](docs/assets/workbench-gs.jpg) 看同一次重建的 175 万个高斯。*
+InstantMAP 从照片估计位姿，[InstantGS 论文](https://arxiv.org/html/2612.29510v1)使用数据集提供的 [COLMAP 位姿](https://github.com/jonggul2/InstantGS/blob/e2a14b9df502f1dc5222d28f2b1e26707de389a2/scene/dataset_readers.py#L21-L33)（GT）。在 Mip-NeRF 360 的 246 个留出视角上，九景平均 PSNR 比论文默认配置高 **0.19 dB**，SSIM 低 **0.001**。
 
-[场景图集](docs/SCENES.md) · [软件引用](CITATION.cff) · [Apache-2.0](LICENSE)
+| 重建方式 | 平均每景耗时 | PSNR ↑ | SSIM ↑ |
+|:--|:--|--:|--:|
+| **InstantMAP + InstantGS** | **2.56 秒** · SfM + GS | **27.51 dB** | **0.821** |
+| InstantGS（GT） | 0.60 秒 · 仅 GS | 27.32 dB | 0.822 |
+| InstantGS Quality（GT） | 2.41 秒 · 仅 GS | 28.17 dB | 0.834 |
+
+两边使用相同的评测分辨率，每 8 张照片留出 1 张评估渲染质量。[论文](https://github.com/jonggul2/InstantGS#results)只统计 RTX 5090 上的训练时间。我们的[联合重建](docs/SCENES.md)包括 SfM、数据准备和 1,000 步高斯训练。页首的 0.698 秒来自独立 SfM 测试。
+
+[![Mip-NeRF 360、DTU 和 Mill 19 的 15 个留出视角渲染，图下标注每景重建总耗时和平均 PSNR](docs/assets/novel-views.jpg)](docs/assets/novel-views.jpg)
+
+*Mip-NeRF 360、DTU 和 Mill 19 共 15 个场景，每景展示一个留出视角。绿色数字为该次 SfM + GS 总耗时，右侧为该场景的平均 PSNR。*
+
+[查看大图](docs/assets/novel-views.jpg) · [15 景数据](docs/render-gallery.csv) · [与 InstantGS 逐场景对比](docs/SCENES.md#instantgs-comparison)
 
 ## 速度与质量
 
-在单张 A100 上，InstantMAP 平均只用 **0.698 秒** 就能完成一个 Mip-NeRF 360 场景的 SfM。Mip-NeRF 360 和 DTU 共 24 个场景，预热后每个场景都在一秒内完成，**2,795 张图全部注册**。
+从读入图像到生成稀疏模型，COLMAP 在 Mip-NeRF 360 上平均每景用时 **542.58 秒**，InstantMAP 用时 **0.698 秒**，加速 **777 倍**。在 Mip-NeRF 360 和 DTU 两组数据上，2,795 张图像全部注册成功。
 
-![七种方法的平均耗时与五组数据集的位姿精度](docs/assets/benchmark.zh-CN.svg)
+![Mip-NeRF 360 平均重建耗时与五组公开数据集的相机位姿精度 AUC@5°](docs/assets/benchmark.zh-CN.svg)
 
-上图从读图开始计时。InstantMAP 直接输出相机和稀疏点云。[VGGT-μ](https://github.com/davnords/vggt-mu) 和 [VGGT-Ω](https://github.com/facebookresearch/vggt-omega) 只预测相机。其余四种方法使用 COLMAP GPU SIFT 全图对匹配，再分别建图。下图比较位姿精度，越高越好。
+<details>
+<summary>如果两个求解器使用完全相同的匹配，速度相差多少？</summary>
 
-**用完全相同的匹配，求解器本身有多快？** 去掉特征提取、匹配和数据库读写，InstantMAP 在两组数据上都比 InstantSfM 快 100 倍以上。
+给两个求解器输入同一批经过几何验证的匹配，去掉数据库读写耗时，InstantMAP 在 Mip-NeRF 360 上平均每景只需 **0.318 秒**。
 
 | 数据集 | InstantSfM | InstantMAP | 加速比 | InstantMAP 位姿 AUC@5° |
 |---|---:|---:|---:|---:|
 | Mip-NeRF 360 | 37.384 秒 | **0.318 秒** | **117×** | 94.83 |
 | DTU | 17.301 秒 | **0.137 秒** | **126×** | 96.02 |
 
+</details>
+
 [评测设置与完整结果](docs/RESULTS.md) · [逐场景数据](docs/sfm-benchmarks.csv) · [求解器耗时](docs/sfm-solver.csv)
 
-## 从相机轨迹到新视角
+## 重建工作台
 
-![Garden、Bonsai、Kitchen 的相机轨迹、稀疏点云与高斯中心](docs/assets/showcase.jpg)
+在同一视窗中切换相机轨迹、稀疏点云和高斯渲染。拖动时间轴可以回到任意拍摄视角，双击场景可以指定旋转中心。
 
-*上排是相机轨迹和稀疏点云。下排从相同角度展示高斯中心采样。图像来自 v10 的场景导出。*
+| [离线重建](docs/assets/workbench.jpg) | [手机实时建图](docs/assets/workbench-live.png) |
+|:--|:--|
+| [![Garden 的相机位姿和稀疏点云](docs/assets/workbench.jpg)](docs/assets/workbench.jpg) | [![手机扫描、拍摄提示和停拍重建设置](docs/assets/workbench-live.png)](docs/assets/workbench-live.png) |
 
-另一轮 InstantMAP 与 InstantGS 联跑覆盖 Mip-NeRF 360 全部九个场景。每八张留一张评估新视角，共 246 张。
-
-| SfM | 准备与衔接 | InstantGS | 平均总耗时 | PSNR | SSIM |
-|---:|---:|---:|---:|---:|---:|
-| 0.592 秒 | 0.074 秒 | 1.889 秒 | **2.56 秒** | **27.51 dB** | **0.821** |
-
-[九场景逐项结果](docs/SCENES.md) · [Garden 渲染图](docs/assets/view.zh-CN.jpg) · [原始测评记录](docs/mip360-raw.tar.gz)
+离线重建和手机扫描都支持[手动剔除视角](docs/USAGE.zh-CN.md#检查和剔除视角)。在点云里框选偏离轨迹的相机，或按 PSNR 和 SSIM 筛选低质量画面，核对后再确认剔除。工作台会保留原图，方便[继续补拍](#手机实时建图)或[释放显存后重试](docs/MEMORY.md)。
 
 ## 快速开始
 
@@ -102,11 +109,6 @@ bin/instantmap gs -i ./walk.mp4 --fps 5 --width 1280 -o ./results/walk
 
 ## 手机实时建图
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/workbench-live-dark.png">
-  <img src="docs/assets/workbench-live.png" width="100%" alt="InstantMAP 手机扫描界面，右侧提供停拍重建设置和拍摄提示">
-</picture>
-
 *拍摄时用 InstantGS 实时预览，停拍后默认用 InstantPGSR 快速档重建。可在「停拍后重建」中切换到全量档或 InstantGS。ZipDepth 深度监督按需开启。*
 
 在 GPU 工作站上安装完整版，将 `--input-root` 指向该机器上已有的目录。
@@ -126,7 +128,7 @@ bin/instantmap connect my-gpu-host --start --gpu 0 --input-root '~/data' --open
 3. 绕着场景缓慢移动。手机会打开 **3DGS** 实时预览小窗，切换到 **点云** 可查看拍摄轨迹。
 4. 点击 **停止采集并离线重建**，用全部照片重新优化。发现遗漏时点 **补拍新视角**，接着原场景采集，停拍后再次优化。
 
-在首页点 **从照片或视频重建**，选中 GPU 主机上的目录或视频，选择 **仅 SfM** 或 **SfM + 3DGS** 后点 **开始重建**。两种流程都可以在 **入门指南** 中随时查看。双击三维视图可以指定旋转中心，拖动时间轴可以回到任意拍摄视角。
+在首页点 **从照片或视频重建**，选中 GPU 主机上的目录或视频，选择 **仅 SfM** 或 **SfM + 3DGS** 后点 **开始重建**。两种流程都可以在 **入门指南** 中随时查看。
 
 在 **首页 → 存储目录** 查看和复制 GPU 主机上的实际路径。通过 **历史场景与任务** 打开场景或清理旧数据。保存的场景和手机采集分开管理，永久删除前可以核对目录、文件数和大小。**清除重置** 会保留已保存的文件。请勿公开配对二维码。详见[安全与数据存储](SECURITY.md)。
 

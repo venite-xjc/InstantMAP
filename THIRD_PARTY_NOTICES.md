@@ -59,8 +59,10 @@ purposes. Reproducing the learned camera baselines requires separately obtained
 The Garden workbench examples and the Garden, Bonsai and Kitchen point-cloud
 gallery show reconstructions from **[Mip-NeRF 360](https://jonbarron.info/mipnerf360/)**,
 by Jonathan T. Barron, Ben Mildenhall, Dor Verbin, Pratul P. Srinivasan and
-Peter Hedman (CVPR 2022). The benchmark tables also report results on
-[DTU](https://roboimagedata.compute.dtu.dk/), [ETH3D](https://www.eth3d.net/datasets),
+Peter Hedman (CVPR 2022). The 15-scene 3DGS gallery
+also includes reconstructions from [DTU](https://roboimagedata.compute.dtu.dk/)
+and the Building and Rubble scenes from [Mega-NeRF’s Mill 19 dataset](https://meganerf.cmusatyalab.org/).
+The benchmark tables also report results on [ETH3D](https://www.eth3d.net/datasets),
 [KITTI](https://www.cvlibs.net/datasets/kitti/) and
 [7-Scenes](https://www.microsoft.com/en-us/research/project/rgb-d-dataset-7-scenes/).
 The home screen uses `frontend/garden.bin`, a downsampled and quantized
