@@ -113,6 +113,8 @@ header { display: flex; align-items: center; gap: 12px }
 #switchLens { min-height: 44px; flex: none; color: #8be9d4 }
 #switchLens:disabled { opacity: 1; color: #a2abb4 }
 #lensHint { font-size: 13px; color: var(--muted); text-align: center; text-wrap: balance }
+#matchLens { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; font-size: 13px }
+#lensMatches { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--green) }
 [data-stage="lens"] #reference { inset: auto 10px 10px auto }
 [data-stage="lens"] #stop { color: var(--text); background: var(--panel); border-color: var(--stroke) }
 [data-stage="lens"] #stop svg { display: none }
@@ -214,7 +216,7 @@ header { display: flex; align-items: center; gap: 12px }
 #previewModes:not([hidden]) ~ #pickupProgress { max-width: calc(100% - 177px) }
 #mapPreview:not([hidden]) ~ #pickupProgress { max-width: calc(100% - 201px) }
 /* Leave the camera clear. Only the current step or live guidance uses the control rail. */
-:root:not([data-stage="lens"]) :is(#lensBar,#lensHint,#confirmLens),
+:root:not([data-stage="lens"]) :is(#lensBar,#lensHint,#matchLens,#confirmLens),
 :root:not([data-stage="setup"]) :is(.mode,#guide > svg,#steps,#suggestion,#referencePreview),
 :root:not([data-stage="capturing"]) :is(.numbers,#notice,#captureSaved),
 :root:not([data-stage="setup"],[data-stage="lens"],[data-stage="capturing"]) .prefs,

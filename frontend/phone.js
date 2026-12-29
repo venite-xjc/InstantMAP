@@ -69,12 +69,17 @@ const strings = {
   openCamera: ['打开相机', 'Open camera'],
   start: ['开始采集', 'Start capture'],
   switchLens: ['切换镜头', 'Switch lens'],
-  lensCount: ['后置镜头 {0}/{1}', 'Rear lens {0}/{1}'],
+  lensCount: ['镜头 {0}/{1}', 'Lens {0}/{1}'],
   lensCurrent: ['当前镜头', 'Current camera'],
   lensHint: ['仅在手机上预览。开始采集后无法切换镜头。', 'Local preview only. Choose your lens before starting capture.'],
   lensSingle: ['浏览器没有提供其他可选镜头。确认画面后再开始采集。', 'No other camera is available in this browser. Check the preview before starting.'],
   lensSwitching: ['正在切换镜头…', 'Switching lenses…'],
   lensFailed: ['无法打开所选镜头，请确认当前画面。', 'Could not open that lens. Check the current preview.'],
+  rearOnly: ['请允许使用后置镜头，再重新打开相机。', 'Allow access to a rear camera and try again.'],
+  lensLocked: ['已锁定原镜头。请对齐参考图再补拍。', 'Original lens locked. Match the reference before adding views.'],
+  lensMismatch: ['原镜头或倍率不可用。请在原手机上恢复后重试。', 'Original lens or zoom unavailable. Restore it on the original phone and retry.'],
+  lensVerify: ['无法自动核对镜头，请对照参考图。', 'Check the lens against the reference.'],
+  lensMatch: ['我已确认镜头和倍率一致', 'Lens and zoom match the original'],
   startMore: ['开始补拍', 'Add views'],
   cancel: ['取消', 'Cancel'],
   stop: ['结束并重建', 'Finish & rebuild'],
@@ -203,6 +208,9 @@ let measuredAt = 0, base = 0, disconnectTimer;
 let reusable = false, offerId, limitReached=false;
 let supplement = false, submitted = false, begun = false, overlap = false;
 const lensKey = 'instantmap.phoneLens';
+// Keep the capture separate from the device-wide preference. A fresh pairing
+// cannot establish which lens produced the reference, so ask the user to check.
+let sceneLens;
 let lenses = [], lensId = '', lensBusy = false, lensFailed = false;
 let previewMode = '', previewId = 0, expanded = false, cloud, rgbUrl, lastPreview;
 const wire = new window.Wire('phone', {fps:()=>rate, state:connection, message:receive, image:showPreview});
@@ -396,6 +404,7 @@ function connection(state, info={}) {
       return;
     }
     supplement = mode;
+    if (!mode && !active) sceneLens = undefined;
     setupSteps(mode);
     label('phoneMode', mode ? 'resume' : 'live', info.reference_frame ?? '—');
     label('confirmLens', mode ? 'startMore' : 'start');
@@ -617,6 +626,24 @@ function frontCamera(camera) {
     /\b(front|user|selfie|facetime)\b|前置|正面|前[摄攝镜鏡]/i.test(camera.label || '');
 }
 
+function cameraIssue(track) {
+  if (!track || track.readyState === 'ended') return 'cameraBusy';
+  if (frontCamera(track)) return 'rearOnly';
+  if (!supplement || !sceneLens) return '';
+  const settings = track.getSettings?.() || {};
+  if (sceneLens.id && settings.deviceId && settings.deviceId !== sceneLens.id) return 'lensMismatch';
+  if (Number.isFinite(sceneLens.zoom) && Number.isFinite(settings.zoom) &&
+      Math.abs(settings.zoom - sceneLens.zoom) > 0.01) return 'lensMismatch';
+  return '';
+}
+
+function needsLensCheck(track) {
+  if (!supplement) return false;
+  const settings = track?.getSettings?.() || {};
+  return !sceneLens?.id || !settings.deviceId ||
+    (Number.isFinite(sceneLens.zoom) && !Number.isFinite(settings.zoom));
+}
+
 // Camera IDs and enumeration order do not identify a physical lens.
 function rearLensRank(camera) {
   const name = (camera.label || '').trim().toLowerCase().replace(/[-_]/g, ' ');
@@ -637,15 +664,17 @@ function rearLensRank(camera) {
 async function preferredLens(session, track) {
   const devices = await navigator.mediaDevices.enumerateDevices();
   if (session !== generation) return;
-  const available = devices.filter(d => d.kind === 'videoinput' && d.deviceId && !frontCamera(d));
-  lenses = [...new Map(available.map(d => [d.deviceId, d])).values()];
   const current = track.getSettings?.().deviceId;
+  const front = frontCamera(track);
+  const available = devices.filter(d => d.kind === 'videoinput' && d.deviceId &&
+    !frontCamera(d) && !(front && d.deviceId === current));
+  lenses = [...new Map(available.map(d => [d.deviceId, d])).values()];
   let saved;
-  try { saved = localStorage.getItem(lensKey); } catch {}
+  try { if (!supplement) saved = localStorage.getItem(lensKey); } catch {}
   if (lenses.some(d => d.deviceId === saved)) return saved === current ? '' : saved;
   const [best, next] = lenses.map(d => ({id:d.deviceId, rank:rearLensRank(d)}))
     .sort((a,b) => b.rank - a.rank);
-  if (best && best.id !== current && (frontCamera(track) ||
+  if (best && best.id !== current && (front ||
       (best.rank > rearLensRank(track) && best.rank !== next?.rank))) return best.id;
 }
 
@@ -672,8 +701,9 @@ async function openCamera(session, requested) {
   }
 
   // Labels may only become available after the first camera permission grant.
-  let track, preferred = requested;
-  if (!requested) {
+  const locked = supplement && sceneLens?.id;
+  let track, preferred = locked || requested;
+  if (!preferred) {
     track = await open();
     if (!track) return;
     try { preferred = await preferredLens(session, track); } catch {}
@@ -685,7 +715,7 @@ async function openCamera(session, requested) {
     try {
       track = await open(preferred);
     } catch (error) {
-      if (session !== generation || error.name === 'NotAllowedError' || error.name === 'SecurityError') throw error;
+      if (locked || session !== generation || error.name === 'NotAllowedError' || error.name === 'SecurityError') throw error;
       // Skip the unavailable choice for this preview so the next press can advance.
       lenses = lenses.filter(d => d.deviceId !== preferred);
       lensFailed = true;
@@ -695,12 +725,14 @@ async function openCamera(session, requested) {
     if (!track) return;
   }
 
-  // Reset an exposed zoom control only when 1x is in its supported range.
+  // A pickup must keep the original magnification, even if 1x is available.
+  const target = supplement ? sceneLens?.zoom : 1;
   try {
     const zoom = track.getSettings?.().zoom;
     const range = track.getCapabilities?.().zoom;
-    if (Number.isFinite(zoom) && zoom !== 1 && range?.min <= 1 && range.max >= 1) {
-      const advanced = [{zoom:1}];
+    if (Number.isFinite(target) && Number.isFinite(zoom) && zoom !== target &&
+        range?.min <= target && range.max >= target) {
+      const advanced = [{zoom:target}];
       try {
         await track.applyConstraints({...track.getConstraints?.(), advanced});
       } catch (error) {
@@ -710,7 +742,7 @@ async function openCamera(session, requested) {
         }
       }
     }
-  } catch {} // Zoom is optional, including on a selected main camera.
+  } catch {} // Verify the applied setting on the actual track below.
   if (session !== generation) return;
   const sameName = lenses.filter(d => track.label && d.label === track.label);
   lensId = track.getSettings?.().deviceId || preferred ||
@@ -722,25 +754,35 @@ function updateLensControls() {
   const index = lenses.findIndex(d => d.deviceId === lensId);
   const other = lenses.length > 1 || (lenses.length === 1 && !!lensId && index < 0);
   const busy = !active || begun || lensBusy || !stream || !wire.ready;
-  $('confirmLens').disabled = busy;
-  $('switchLens').disabled = busy || !other;
+  const track = stream?.getVideoTracks()[0];
+  const locked = supplement && !!sceneLens?.id;
+  const verify = needsLensCheck(track);
+  $('matchLens').hidden = !verify;
+  $('lensMatches').disabled = busy;
+  $('confirmLens').disabled = busy || (verify && !$('lensMatches').checked);
+  $('switchLens').disabled = busy || locked || !other;
   if (index < 0) label('lensCount', 'lensCurrent');
   else label('lensCount', 'lensCount', index+1, lenses.length);
   const name = stream?.getVideoTracks()[0]?.label;
   $('lensName').textContent = name && name !== lensId ? name : '';
   label('lensHint', !wire.ready ? 'disconnect' : lensBusy ? 'lensSwitching' :
+    verify ? 'lensVerify' : locked ? 'lensLocked' :
     lensFailed ? 'lensFailed' : other ? 'lensHint' : 'lensSingle');
 }
+$('lensMatches').onchange = updateLensControls;
 
 async function previewLens(deviceId) {
   const session = generation;
   lensBusy = true;
   lensFailed = false;
+  $('lensMatches').checked = false;
   updateLensControls();
   try {
     const camera = await openCamera(session, deviceId);
     if (!camera || session !== generation) return;
     const track = camera.getVideoTracks()[0];
+    const issue = cameraIssue(track);
+    if (issue) return stop(false, issue);
     track.onended = () => {
       if (session === generation && stream === camera) stop(true, 'cameraBusy');
     };
@@ -748,18 +790,20 @@ async function previewLens(deviceId) {
     video.hidden = false;
     await video.play();
     if (session !== generation) return;
+    $('lensMatches').checked = false;
     lensBusy = false;
     $('guide').hidden = true;
     $('reference').hidden = !supplement || !$('referenceImage').hasAttribute('src');
     stage('lens');
     updateLensControls();
   } catch (error) {
-    if (session === generation) stop(false, error.name === 'NotAllowedError' ? 'permissionDenied' : 'cameraBusy');
+    if (session === generation) stop(false, error.name === 'NotAllowedError' ? 'permissionDenied' :
+      supplement && sceneLens?.id ? 'lensMismatch' : 'cameraBusy');
   }
 }
 
 $('switchLens').onclick = () => {
-  if (!active || begun || lensBusy || $('switchLens').disabled) return;
+  if (!active || begun || lensBusy || (supplement && sceneLens?.id) || $('switchLens').disabled) return;
   const index = lenses.findIndex(d => d.deviceId === lensId);
   const next = lenses[(index+1) % lenses.length];
   if (next && next.deviceId !== lensId) return previewLens(next.deviceId);
@@ -793,8 +837,19 @@ $('confirmLens').onclick = () => {
   if (!active || begun || lensBusy || !stream || !wire.ready || submitted) return;
   const session = generation;
   try {
-    if (lensId) {
-      try { localStorage.setItem(lensKey, lensId); } catch {}
+    const track = stream.getVideoTracks()[0];
+    const issue = cameraIssue(track);
+    if (issue) return stop(false, issue);
+    if (needsLensCheck(track) && !$('lensMatches').checked) return updateLensControls();
+    if (!supplement) {
+      const {deviceId, zoom, facingMode} = track.getSettings?.() || {};
+      // A stream-only ID may change on every open. Do not lock a pickup to
+      // an unverified ID that cannot be selected from the device list.
+      const selectable = facingMode === 'environment' || lenses.some(d => d.deviceId === deviceId);
+      sceneLens = {id:selectable ? deviceId : undefined, zoom};
+      if (deviceId && facingMode === 'environment') {
+        try { localStorage.setItem(lensKey, deviceId); } catch {}
+      }
     }
     $('switchLens').disabled = $('confirmLens').disabled = true;
     stage('capturing');
