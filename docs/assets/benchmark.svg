@@ -1,39 +1,59 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="940" viewBox="0 0 1440 940" role="img" aria-labelledby="title">
-<title id="title">InstantMAP SfM pipeline times and pose accuracy</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="980" viewBox="0 0 1440 980" role="img" aria-labelledby="title">
+<title id="title">SfM throughput, time per scene and camera pose accuracy</title>
 <g font-family="Inter,Arial,PingFang SC,Microsoft YaHei,Noto Sans CJK SC,sans-serif" style="font-variant-numeric:tabular-nums">
-<rect x="0" y="0" width="1440.000" height="940.000" rx="0" fill="#FFFFFF"/>
-<text x="40" y="55" font-size="34" font-weight="700" fill="#162C39" text-anchor="start">From images to camera poses</text>
-<text x="40" y="93" font-size="22" font-weight="500" fill="#475D6D" text-anchor="start">Mip-NeRF 360   ·   9 scenes   ·   Mean time per scene ↓</text>
-<text x="1400" y="60" font-size="57" font-weight="750" fill="#006F60" text-anchor="end">777×</text>
+<rect x="0" y="0" width="1440.000" height="980.000" rx="0" fill="#FFFFFF"/>
+<text x="40" y="55" font-size="34" font-weight="700" fill="#162C39" text-anchor="start">SfM throughput</text>
+<text x="40" y="93" font-size="22" font-weight="500" fill="#475D6D" text-anchor="start">Mip-NeRF 360   ·   1,940 images   ·   FPS on a log scale</text>
+<text x="1400" y="60" font-size="57" font-weight="750" fill="#C92837" text-anchor="end">777×</text>
 <text x="1400" y="93" font-size="21" font-weight="550" fill="#475D6D" text-anchor="end">speedup over the COLMAP pipeline</text>
-<rect x="223" y="120" width="2.000" height="308.000" rx="0" fill="#DFE7EB"/>
-<text x="40" y="144" font-size="24" font-weight="700" fill="#006F60" text-anchor="start">InstantMAP</text>
-<rect x="225" y="126" width="1.338" height="20.000" rx="0.6691332836139041" fill="#008A76"/>
-<text x="244.3382665672278" y="144" font-size="26" font-weight="700" fill="#006F60" text-anchor="start">0.698 s</text>
-<text x="40" y="190" font-size="24" font-weight="500" fill="#475D6D" text-anchor="start">VGGT-μ</text>
-<rect x="225" y="172" width="11.334" height="20.000" rx="4" fill="#CEA9B0"/>
-<text x="254.33409822254316" y="190" font-size="23" font-weight="550" fill="#475D6D" text-anchor="start">5.913 s</text>
-<text x="40" y="236" font-size="24" font-weight="500" fill="#475D6D" text-anchor="start">VGGT-Ω</text>
-<rect x="225" y="218" width="72.082" height="20.000" rx="4" fill="#92B2D0"/>
-<text x="315.08220954357535" y="236" font-size="23" font-weight="550" fill="#475D6D" text-anchor="start">37.606 s</text>
-<text x="40" y="282" font-size="24" font-weight="500" fill="#475D6D" text-anchor="start">FastMap</text>
-<rect x="225" y="264" width="435.280" height="20.000" rx="4" fill="#DFBB8D"/>
-<text x="678.2803861898849" y="282" font-size="23" font-weight="550" fill="#475D6D" text-anchor="start">227.092 s</text>
-<text x="40" y="328" font-size="24" font-weight="500" fill="#475D6D" text-anchor="start">InstantSfM</text>
-<rect x="225" y="310" width="690.348" height="20.000" rx="4" fill="#B5A7CF"/>
-<text x="933.347893446367" y="328" font-size="23" font-weight="550" fill="#475D6D" text-anchor="start">360.165 s</text>
-<text x="40" y="374" font-size="24" font-weight="500" fill="#475D6D" text-anchor="start">GLOMAP</text>
-<rect x="225" y="356" width="843.743" height="20.000" rx="4" fill="#86B9C1"/>
-<text x="1086.7426146042526" y="374" font-size="23" font-weight="550" fill="#475D6D" text-anchor="start">440.193 s</text>
-<text x="40" y="420" font-size="24" font-weight="500" fill="#475D6D" text-anchor="start">COLMAP</text>
-<rect x="225" y="402" width="1040.000" height="20.000" rx="4" fill="#929FB4"/>
-<text x="1283.0" y="420" font-size="23" font-weight="550" fill="#475D6D" text-anchor="start">542.583 s</text>
+<rect x="232.0" y="155" width="1.500" height="312.000" rx="0" fill="#DFE7EB"/>
+<text x="232.0" y="139" font-size="19" font-weight="500" fill="#475D6D" text-anchor="middle">0.1</text>
+<rect x="457.0" y="155" width="1.500" height="312.000" rx="0" fill="#DFE7EB"/>
+<text x="457.0" y="139" font-size="19" font-weight="500" fill="#475D6D" text-anchor="middle">1</text>
+<rect x="682.0" y="155" width="1.500" height="312.000" rx="0" fill="#DFE7EB"/>
+<text x="682.0" y="139" font-size="19" font-weight="500" fill="#475D6D" text-anchor="middle">10</text>
+<rect x="907.0" y="155" width="1.500" height="312.000" rx="0" fill="#DFE7EB"/>
+<text x="907.0" y="139" font-size="19" font-weight="500" fill="#475D6D" text-anchor="middle">100</text>
+<rect x="1014.3522823119241" y="155" width="1.500" height="312.000" rx="0" fill="#DFE7EB"/>
+<text x="1014.3522823119241" y="139" font-size="19" font-weight="500" fill="#475D6D" text-anchor="middle">300</text>
+<text x="40" y="139" font-size="20" font-weight="600" fill="#475D6D" text-anchor="start">Method</text>
+<text x="1216" y="139" font-size="20" font-weight="600" fill="#475D6D" text-anchor="end">Throughput ↑</text>
+<text x="1400" y="139" font-size="20" font-weight="600" fill="#475D6D" text-anchor="end">Time / scene ↓</text>
+<text x="40" y="184" font-size="24" font-weight="700" fill="#C92837" text-anchor="start">InstantMAP</text>
+<rect x="232" y="166" width="785.156" height="20.000" rx="4" fill="#DF3746"/>
+<text x="1216" y="184" font-size="25" font-weight="700" fill="#C92837" text-anchor="end">308.73 FPS</text>
+<text x="1400" y="184" font-size="25" font-weight="700" fill="#C92837" text-anchor="end">0.698 s</text>
+<text x="40" y="229" font-size="24" font-weight="500" fill="#475D6D" text-anchor="start">VGGT-μ</text>
+<rect x="232" y="211" width="576.391" height="20.000" rx="4" fill="#C6AFB9"/>
+<text x="1216" y="229" font-size="23" font-weight="550" fill="#475D6D" text-anchor="end">36.45 FPS</text>
+<text x="1400" y="229" font-size="23" font-weight="550" fill="#475D6D" text-anchor="end">5.913 s</text>
+<text x="40" y="274" font-size="24" font-weight="500" fill="#475D6D" text-anchor="start">VGGT-Ω</text>
+<rect x="232" y="256" width="395.617" height="20.000" rx="4" fill="#92B2D0"/>
+<text x="1216" y="274" font-size="23" font-weight="550" fill="#475D6D" text-anchor="end">5.73 FPS</text>
+<text x="1400" y="274" font-size="23" font-weight="550" fill="#475D6D" text-anchor="end">37.606 s</text>
+<text x="40" y="319" font-size="24" font-weight="500" fill="#475D6D" text-anchor="start">FastMap</text>
+<rect x="232" y="301" width="219.905" height="20.000" rx="4" fill="#DFBB8D"/>
+<text x="1216" y="319" font-size="23" font-weight="550" fill="#475D6D" text-anchor="end">0.95 FPS</text>
+<text x="1400" y="319" font-size="23" font-weight="550" fill="#475D6D" text-anchor="end">227.092 s</text>
+<text x="40" y="364" font-size="24" font-weight="500" fill="#475D6D" text-anchor="start">InstantSfM</text>
+<rect x="232" y="346" width="174.838" height="20.000" rx="4" fill="#B5A7CF"/>
+<text x="1216" y="364" font-size="23" font-weight="550" fill="#475D6D" text-anchor="end">0.60 FPS</text>
+<text x="1400" y="364" font-size="23" font-weight="550" fill="#475D6D" text-anchor="end">360.165 s</text>
+<text x="40" y="409" font-size="24" font-weight="500" fill="#475D6D" text-anchor="start">GLOMAP</text>
+<rect x="232" y="391" width="155.231" height="20.000" rx="4" fill="#86B9C1"/>
+<text x="1216" y="409" font-size="23" font-weight="550" fill="#475D6D" text-anchor="end">0.49 FPS</text>
+<text x="1400" y="409" font-size="23" font-weight="550" fill="#475D6D" text-anchor="end">440.193 s</text>
+<text x="40" y="454" font-size="24" font-weight="500" fill="#475D6D" text-anchor="start">COLMAP</text>
+<rect x="232" y="436" width="134.796" height="20.000" rx="4" fill="#929FB4"/>
+<text x="1216" y="454" font-size="23" font-weight="550" fill="#475D6D" text-anchor="end">0.40 FPS</text>
+<text x="1400" y="454" font-size="23" font-weight="550" fill="#475D6D" text-anchor="end">542.583 s</text>
+<g transform="translate(0 40)">
 <rect x="40" y="455" width="1360.000" height="2.000" rx="0" fill="#DFE7EB"/>
 <text x="40" y="514" font-size="34" font-weight="700" fill="#162C39" text-anchor="start">Camera pose accuracy</text>
 <text x="1400" y="514" font-size="24" font-weight="650" fill="#475D6D" text-anchor="end">AUC@5°   ↑</text>
-<rect x="40" y="541" width="20.000" height="20.000" rx="4" fill="#008A76"/>
-<text x="70" y="559" font-size="22" font-weight="700" fill="#006F60" text-anchor="start">InstantMAP</text>
-<rect x="276" y="541" width="20.000" height="20.000" rx="4" fill="#CEA9B0"/>
+<rect x="40" y="541" width="20.000" height="20.000" rx="4" fill="#DF3746"/>
+<text x="70" y="559" font-size="22" font-weight="700" fill="#C92837" text-anchor="start">InstantMAP</text>
+<rect x="276" y="541" width="20.000" height="20.000" rx="4" fill="#C6AFB9"/>
 <text x="306" y="559" font-size="22" font-weight="500" fill="#475D6D" text-anchor="start">VGGT-μ</text>
 <rect x="471" y="541" width="20.000" height="20.000" rx="4" fill="#92B2D0"/>
 <text x="501" y="559" font-size="22" font-weight="500" fill="#475D6D" text-anchor="start">VGGT-Ω</text>
@@ -55,9 +75,9 @@
 <text x="67" y="672.0" font-size="18" font-weight="500" fill="#475D6D" text-anchor="end">75</text>
 <rect x="80" y="606.0" width="1324.000" height="1.500" rx="0" fill="#DFE7EB"/>
 <text x="67" y="612.0" font-size="18" font-weight="500" fill="#475D6D" text-anchor="end">100</text>
-<rect x="92" y="618.3592970666666" width="28.000" height="227.641" rx="2" fill="#008A76"/>
-<text x="106" y="610.3592970666666" font-size="16" font-weight="700" fill="#006F60" text-anchor="middle">94.9</text>
-<rect x="127" y="713.0470001333333" width="28.000" height="132.953" rx="2" fill="#CEA9B0"/>
+<rect x="92" y="618.3592970666666" width="28.000" height="227.641" rx="2" fill="#DF3746"/>
+<text x="106" y="610.3592970666666" font-size="16" font-weight="700" fill="#C92837" text-anchor="middle">94.9</text>
+<rect x="127" y="713.0470001333333" width="28.000" height="132.953" rx="2" fill="#C6AFB9"/>
 <text x="141" y="705.0470001333333" font-size="16" font-weight="500" fill="#475D6D" text-anchor="middle">55.4</text>
 <rect x="162" y="656.2378390933334" width="28.000" height="189.762" rx="2" fill="#92B2D0"/>
 <text x="176" y="648.2378390933334" font-size="16" font-weight="500" fill="#475D6D" text-anchor="middle">79.1</text>
@@ -70,9 +90,9 @@
 <rect x="302" y="611.2839097866668" width="28.000" height="234.716" rx="2" fill="#929FB4"/>
 <text x="316" y="603.2839097866668" font-size="16" font-weight="500" fill="#475D6D" text-anchor="middle">97.8</text>
 <text x="211" y="883" font-size="23" font-weight="600" fill="#162C39" text-anchor="middle">Mip-NeRF 360</text>
-<rect x="356" y="615.548065536" width="28.000" height="230.452" rx="2" fill="#008A76"/>
-<text x="370" y="607.548065536" font-size="16" font-weight="700" fill="#006F60" text-anchor="middle">96.0</text>
-<rect x="391" y="749.133308448" width="28.000" height="96.867" rx="2" fill="#CEA9B0"/>
+<rect x="356" y="615.548065536" width="28.000" height="230.452" rx="2" fill="#DF3746"/>
+<text x="370" y="607.548065536" font-size="16" font-weight="700" fill="#C92837" text-anchor="middle">96.0</text>
+<rect x="391" y="749.133308448" width="28.000" height="96.867" rx="2" fill="#C6AFB9"/>
 <text x="405" y="741.133308448" font-size="16" font-weight="500" fill="#475D6D" text-anchor="middle">40.4</text>
 <rect x="426" y="697.900101792" width="28.000" height="148.100" rx="2" fill="#92B2D0"/>
 <text x="440" y="689.900101792" font-size="16" font-weight="500" fill="#475D6D" text-anchor="middle">61.7</text>
@@ -85,9 +105,9 @@
 <rect x="566" y="614.286476864" width="28.000" height="231.714" rx="2" fill="#929FB4"/>
 <text x="580" y="606.286476864" font-size="16" font-weight="500" fill="#475D6D" text-anchor="middle">96.5</text>
 <text x="475" y="883" font-size="23" font-weight="600" fill="#162C39" text-anchor="middle">DTU</text>
-<rect x="620" y="685.6659689236363" width="28.000" height="160.334" rx="2" fill="#008A76"/>
-<text x="634" y="677.6659689236363" font-size="16" font-weight="700" fill="#006F60" text-anchor="middle">66.8</text>
-<rect x="655" y="727.2251120072727" width="28.000" height="118.775" rx="2" fill="#CEA9B0"/>
+<rect x="620" y="685.6659689236363" width="28.000" height="160.334" rx="2" fill="#DF3746"/>
+<text x="634" y="677.6659689236363" font-size="16" font-weight="700" fill="#C92837" text-anchor="middle">66.8</text>
+<rect x="655" y="727.2251120072727" width="28.000" height="118.775" rx="2" fill="#C6AFB9"/>
 <text x="669" y="719.2251120072727" font-size="16" font-weight="500" fill="#475D6D" text-anchor="middle">49.5</text>
 <rect x="690" y="668.0110392872728" width="28.000" height="177.989" rx="2" fill="#92B2D0"/>
 <text x="704" y="660.0110392872728" font-size="16" font-weight="500" fill="#475D6D" text-anchor="middle">74.2</text>
@@ -100,9 +120,9 @@
 <rect x="830" y="652.5852648654545" width="28.000" height="193.415" rx="2" fill="#929FB4"/>
 <text x="844" y="644.5852648654545" font-size="16" font-weight="500" fill="#475D6D" text-anchor="middle">80.6</text>
 <text x="739" y="883" font-size="23" font-weight="600" fill="#162C39" text-anchor="middle">ETH3D</text>
-<rect x="884" y="715.3663873527273" width="28.000" height="130.634" rx="2" fill="#008A76"/>
-<text x="898" y="707.3663873527273" font-size="16" font-weight="700" fill="#006F60" text-anchor="middle">54.4</text>
-<rect x="919" y="728.7530662909091" width="28.000" height="117.247" rx="2" fill="#CEA9B0"/>
+<rect x="884" y="715.3663873527273" width="28.000" height="130.634" rx="2" fill="#DF3746"/>
+<text x="898" y="707.3663873527273" font-size="16" font-weight="700" fill="#C92837" text-anchor="middle">54.4</text>
+<rect x="919" y="728.7530662909091" width="28.000" height="117.247" rx="2" fill="#C6AFB9"/>
 <text x="933" y="720.7530662909091" font-size="16" font-weight="500" fill="#475D6D" text-anchor="middle">48.9</text>
 <rect x="954" y="717.3899755418182" width="28.000" height="128.610" rx="2" fill="#92B2D0"/>
 <text x="968" y="709.3899755418182" font-size="16" font-weight="500" fill="#475D6D" text-anchor="middle">53.6</text>
@@ -115,9 +135,9 @@
 <rect x="1094" y="710.4920310327273" width="28.000" height="135.508" rx="2" fill="#929FB4"/>
 <text x="1108" y="702.4920310327273" font-size="16" font-weight="500" fill="#475D6D" text-anchor="middle">56.5</text>
 <text x="1003" y="883" font-size="23" font-weight="600" fill="#162C39" text-anchor="middle">KITTI</text>
-<rect x="1148" y="775.0195771885715" width="28.000" height="70.980" rx="2" fill="#008A76"/>
-<text x="1162" y="767.0195771885715" font-size="16" font-weight="700" fill="#006F60" text-anchor="middle">29.6</text>
-<rect x="1183" y="787.0063724228571" width="28.000" height="58.994" rx="2" fill="#CEA9B0"/>
+<rect x="1148" y="775.0195771885715" width="28.000" height="70.980" rx="2" fill="#DF3746"/>
+<text x="1162" y="767.0195771885715" font-size="16" font-weight="700" fill="#C92837" text-anchor="middle">29.6</text>
+<rect x="1183" y="787.0063724228571" width="28.000" height="58.994" rx="2" fill="#C6AFB9"/>
 <text x="1197" y="779.0063724228571" font-size="16" font-weight="500" fill="#475D6D" text-anchor="middle">24.6</text>
 <rect x="1218" y="737.6472288" width="28.000" height="108.353" rx="2" fill="#92B2D0"/>
 <text x="1232" y="729.6472288" font-size="16" font-weight="500" fill="#475D6D" text-anchor="middle">45.1</text>
@@ -131,4 +151,4 @@
 <text x="1372" y="756.6160903085714" font-size="16" font-weight="500" fill="#475D6D" text-anchor="middle">33.9</text>
 <text x="1267" y="883" font-size="23" font-weight="600" fill="#162C39" text-anchor="middle">7-Scenes</text>
 <text x="40" y="921" font-size="20" font-weight="500" fill="#475D6D" text-anchor="start">A100 80 GB   ·   InstantMAP uses its own front end   ·   VGGT estimates poses only   ·   Other mappers use exhaustive GPU SIFT</text>
-</g></svg>
+</g></g></svg>

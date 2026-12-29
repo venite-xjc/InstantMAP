@@ -1,68 +1,39 @@
 <h1 align="center"><img src="frontend/mark.svg" width="40" height="40" align="center" alt=""> InstantMAP: CUDA-Accelerated SfM and Real-Time NVS</h1>
 
-<p align="center"><strong>0.698 s for SfM &nbsp;·&nbsp; 2.56 s from photos to 3DGS &nbsp;·&nbsp; 27.51 dB PSNR &nbsp;·&nbsp; 0.821 SSIM</strong><br>Mip-NeRF 360 &nbsp;·&nbsp; 9 scenes &nbsp;·&nbsp; No input poses</p>
-
 <p align="center">
-  <b>English</b> · <a href="README.zh-CN.md">简体中文</a>
-  <br>
-  <a href="#novel-views">Renders</a> · <a href="#benchmarks">SfM benchmarks</a> · <a href="#quick-start">Quick start</a> · <a href="#live-capture">Phone scan</a> · <a href="docs/INSTALL.md">Installation</a>
+  <a href="README.zh-CN.md"><img src="docs/assets/badges/zh.svg" alt="简体中文"></a>
+  <a href="#installation"><img src="docs/assets/badges/install.svg" alt="Install"></a>
+  <a href="#command-line"><img src="docs/assets/badges/cli.svg" alt="CLI"></a>
+  <a href="#web-workbench"><img src="docs/assets/badges/web.svg" alt="Web UI"></a>
+  <a href="LICENSE"><img src="docs/assets/badges/license.svg" alt="Apache-2.0"></a>
 </p>
 
-InstantMAP registered **all 1,940 photos** on Mip-NeRF 360. After warm-up on one A100, it recovered camera poses and a sparse point cloud in **under a second per scene** across all nine scenes.
+InstantMAP runs **SfM in under a second per scene** on Mip-NeRF 360 with pose accuracy close to COLMAP. We rewrote the core SfM stages in CUDA, matching selected image pairs and using sparse observations in early bundle adjustment. InstantMAP supports **offline global SfM** and **online incremental SfM**.
 
-Run **offline SfM** on photos or video, or [connect your phone](#live-capture) for **incremental SfM** and watch the map grow as you move.
+[![SfM throughput and camera pose accuracy. InstantMAP processes 308.73 FPS on Mip-NeRF 360, averaging 0.698 seconds per scene. The lower chart compares pose AUC at 5 degrees across five datasets.](docs/assets/benchmark.svg)](docs/assets/benchmark.svg)
 
-One framework connects SfM to [InstantGS](instantmap/instantgs/) for real-time 3D Gaussian Splatting (3DGS) and [InstantPGSR](instantmap/instantpgsr/) for RGB, depth and surface normals. You can also export a COLMAP model directly.
+FPS measures input images per second. [Benchmark details](docs/RESULTS.md) · [Per-scene data](docs/sfm-benchmarks.csv) · [Solver comparison](docs/RESULTS.md#same-matches-different-solvers)
 
 ## Novel views
 
-InstantMAP estimates poses from the photos. The [InstantGS paper](https://arxiv.org/html/2612.29510v1) uses the dataset’s [COLMAP poses](https://github.com/jonggul2/InstantGS/blob/e2a14b9df502f1dc5222d28f2b1e26707de389a2/scene/dataset_readers.py#L21-L33) (GT). On Mip-NeRF 360, our nine-scene mean is **0.19 dB higher in PSNR** and **0.001 lower in SSIM** than the paper’s default preset.
+InstantMAP integrates [InstantGS](instantmap/instantgs/) and our [InstantPGSR](docs/INSTANTPGSR.md) to turn unposed photos into a scene you can explore from new viewpoints in seconds. **Online incremental 3DGS** updates the scene as you capture more views.
 
-| Pipeline | Time per scene | PSNR ↑ | SSIM ↑ |
-|:--|:--|--:|--:|
-| **InstantMAP + InstantGS** | **2.56 s** · SfM + GS | **27.51 dB** | **0.821** |
-| InstantGS (GT) | 0.60 s · GS only | 27.32 dB | 0.822 |
-| InstantGS Quality (GT) | 2.41 s · GS only | 28.17 dB | 0.834 |
+| Mip-NeRF 360 | Time ↓ | PSNR ↑ | SSIM ↑ |
+|:--|--:|--:|--:|
+| **InstantMAP + InstantGS** | **2.56 s** | **27.51 dB** | **0.821** |
+| [InstantGS](https://arxiv.org/html/2612.29510v1) (GT) | 0.60 s | 27.32 dB | 0.822 |
 
-Both evaluations use the same resolutions and hold out every eighth view from GS training. The [paper](https://github.com/jonggul2/InstantGS#results) times training on an RTX 5090. Our [joint run](docs/SCENES.md) includes SfM, preparation and 1,000 GS steps. We measured standalone SfM separately.
+Results are means across [nine scenes](docs/SCENES.md#instantgs-comparison). Our time includes SfM on unposed photos, image preparation and 1,000 training steps. The [InstantGS paper](https://github.com/jonggul2/InstantGS#results) uses the dataset’s COLMAP poses (GT) and reports only training time on an RTX 5090.
 
-[![Fifteen held-out 3DGS renders from Mip-NeRF 360, DTU and Mill 19, each labeled with reconstruction time and scene PSNR](docs/assets/novel-views.jpg)](docs/assets/novel-views.jpg)
+[![Fifteen held-out views from Mip-NeRF 360, DTU and Mill 19 with SfM + GS time and scene PSNR](docs/assets/novel-views.jpg)](docs/assets/novel-views.jpg)
 
-*One held-out view per scene from Mip-NeRF 360, DTU and Mill 19. Green shows total SfM + GS time. The second number is the scene’s mean test PSNR from the same run.*
+*One held-out view per scene. Red shows total SfM + GS time, followed by mean PSNR across the scene’s test views.* [All 15 results](docs/render-gallery.csv)
 
-[Full image](docs/assets/novel-views.jpg) · [All 15 results](docs/render-gallery.csv) · [Per-scene comparison with InstantGS](docs/SCENES.md#instantgs-comparison)
+## Get started
 
-## Benchmarks
+Use the [interactive workbench](#web-workbench) to run global reconstruction on photos or video, or [connect your phone](#live-capture) to see camera poses, a sparse cloud and a live 3DGS preview as you scan. After a scan, you can review the model, exclude misplaced views and capture missing angles.
 
-On Mip-NeRF 360, the full COLMAP pipeline averaged **542.58 s** per scene. InstantMAP averaged **0.698 s** from image loading to a sparse model, a **777× speedup**. Across Mip-NeRF 360 and DTU, it registered all 2,795 images.
-
-![Mean SfM time on Mip-NeRF 360 and relative pose AUC at 5 degrees on five datasets](docs/assets/benchmark.svg)
-
-<details>
-<summary>What happens when both solvers start from the same matches?</summary>
-
-With the same geometrically verified correspondences and no database I/O, the InstantMAP solver took **0.318 s** per Mip-NeRF 360 scene.
-
-| Dataset | InstantSfM | InstantMAP | Speedup | InstantMAP pose AUC@5° |
-|---|---:|---:|---:|---:|
-| Mip-NeRF 360 | 37.384 s | **0.318 s** | **117×** | 94.83 |
-| DTU | 17.301 s | **0.137 s** | **126×** | 96.02 |
-
-</details>
-
-[Setup and full tables](docs/RESULTS.md) · [Per-scene measurements](docs/sfm-benchmarks.csv) · [Solver timings](docs/sfm-solver.csv)
-
-## The workbench
-
-Switch between the camera path, sparse cloud and trained Gaussians. Scrub the timeline to inspect a view, or double-click in the scene to set the orbit center.
-
-| [Offline reconstruction](docs/assets/workbench.jpg) | [Phone scan](docs/assets/workbench-live.png) |
-|:--|:--|
-| [![Garden camera poses and sparse reconstruction](docs/assets/workbench.jpg)](docs/assets/workbench.jpg) | [![Phone capture and post-capture training settings](docs/assets/workbench-live.png)](docs/assets/workbench-live.png) |
-
-**Review and rebuild.** Box-select misplaced cameras or filter views by PSNR and SSIM. Adjust the selection before confirming. InstantMAP keeps the original photos, so you can [add views](#live-capture) or [retry after freeing GPU memory](docs/MEMORY.md).
-
-## Quick start
+### Installation
 
 Start with the [system packages and CUDA setup](docs/INSTALL.md#linux-gpu-host). The full build below runs on a **Linux x86-64 GPU host** with Python 3.11, CUDA Toolkit 12.8 and an NVIDIA GPU with compute capability 8.0 or higher. On Windows, use [WSL2](docs/INSTALL.md#windows). For a remote GPU, SSH into the server first.
 
@@ -74,7 +45,12 @@ CUDA_VISIBLE_DEVICES=0 bash scripts/bootstrap.sh full
 bin/instantmap doctor --gpu 0
 ```
 
-The full installer creates `.venv` and builds **InstantGS and InstantPGSR V2** by default. You can now [open the workbench](#live-capture) or reconstruct from the command line. For SfM alone or optional ZipDepth support, **replace the `bootstrap.sh full` line** with one command below.
+The full installer creates `.venv` and builds **InstantGS and InstantPGSR V2**. Run a [command](#command-line) or [open the workbench](#web-workbench) once the GPU check passes.
+
+<details>
+<summary>Install SfM alone or enable ZipDepth</summary>
+
+Replace the `bootstrap.sh full` line above with one of the following commands.
 
 | What you want | Build command |
 |---|---|
@@ -85,6 +61,10 @@ The full installer creates `.venv` and builds **InstantGS and InstantPGSR V2** b
 | Full build with ZipDepth and TensorRT | `bash scripts/bootstrap.sh full --with-tensorrt` |
 
 On multi-GPU hosts, prefix the build command with `CUDA_VISIBLE_DEVICES=0` to select the target GPU. See the [quickstart](docs/QUICKSTART.md) for more examples.
+
+</details>
+
+## Command line
 
 ### Recover camera poses
 
@@ -105,11 +85,24 @@ bin/instantmap gs -i "$HOME/data/scene/images" -o ./results/scene
 bin/instantmap gs -i ./walk.mp4 --fps 5 --width 1280 -o ./results/walk
 ```
 
-Video files use sequential matching automatically. For a directory of frames in filename order, add `--video`. For depth and normals, try `gs --backend instantpgsr` and optionally add `--zipdepth`.
+Video files use sequential matching automatically. For a directory of frames in filename order, add `--video`.
 
-## Live capture
+For depth and surface normals, select InstantPGSR. Add `--zipdepth` if you installed ZipDepth and want monocular depth supervision.
 
-*InstantGS updates the live preview. When you stop scanning, InstantPGSR Fast refines the scene by default. Choose Full or InstantGS under **After capture**. ZipDepth is optional.*
+```bash
+bin/instantmap gs -i "$HOME/data/scene/images" -o ./results/planes \
+  --backend instantpgsr --pgsr-preset fast
+```
+
+## Web workbench
+
+Switch between the camera path, sparse cloud and trained Gaussians. Scrub the timeline to inspect a view, or double-click in the scene to set the orbit center.
+
+| [Offline reconstruction](docs/assets/workbench.jpg) | [Phone scan](docs/assets/workbench-live.png) |
+|:--|:--|
+| [![Garden camera poses and sparse reconstruction](docs/assets/workbench.jpg)](docs/assets/workbench.jpg) | [![Phone capture and post-capture training settings](docs/assets/workbench-live.png)](docs/assets/workbench-live.png) |
+
+### Start the workbench
 
 Install the full build on your GPU workstation. Point `--input-root` at an existing folder on that machine.
 
@@ -123,12 +116,20 @@ Or, with the project installed at `~/code/InstantMAP` on a GPU server, run this 
 bin/instantmap connect my-gpu-host --start --gpu 0 --input-root '~/data' --open
 ```
 
+From **Home**, choose **Use photos or video** to browse folders on the GPU host. Select **SfM only** or **SfM + 3DGS** and click **Reconstruct**. The **Quick guide** walks you through both workflows.
+
+### Live capture
+
 1. Open [the workbench](http://127.0.0.1:17501/). Put your phone and the desktop client on the same network.
 2. Select **Phone scan → Show QR code**. Scan it with your phone, tap **Start scan** and allow camera access.
 3. Move slowly around the scene. The phone opens a live **3DGS** preview. Switch to **Cloud** to check camera coverage.
 4. Select **Stop and reconstruct** to run an offline pass. Use **Add views** to capture a missed area. Stop again to refine the combined set.
 
-From **Home**, choose **Use photos or video** to browse folders on the GPU host. Select **SfM only** or **SfM + 3DGS** and click **Reconstruct**. The **Quick guide** walks you through both workflows.
+*InstantGS updates the live preview. When you stop scanning, InstantPGSR Fast refines the scene by default. Choose Full or InstantGS under **After capture**. ZipDepth is optional.*
+
+### Review and rebuild
+
+Box-select misplaced cameras or filter views by PSNR and SSIM. Adjust the selection before confirming. InstantMAP keeps the original photos, so you can [add views](#live-capture) or [retry after freeing GPU memory](docs/MEMORY.md).
 
 On **Home**, open **Storage** to see and copy paths on the GPU host. **Scene history** lets you open exports or delete old data. Saved scenes and phone captures are separate. Review the folders, file count and size before confirming a permanent deletion. **Reset** clears the preview and keeps saved files. Keep the pairing QR code private. See [security and storage](SECURITY.md).
 
@@ -159,12 +160,13 @@ write_colmap(model, "./results/api/sparse/0")
 
 [Standalone SfM](docs/SFM.md) · [Module boundaries](docs/ARCHITECTURE.md) · [InstantPGSR](docs/INSTANTPGSR.md) · [ZipDepth](docs/ZIPDEPTH.md)
 
-## Contributing and licensing
+<details>
+<summary>Contributing, license and credits</summary>
 
 See [Contributing](CONTRIBUTING.md) for the CPU test suite, native checks and release commands. Use [CITATION.cff](CITATION.cff) to cite the software version.
 
 InstantMAP's original code is licensed under [Apache-2.0](LICENSE). The [third-party notices](THIRD_PARTY_NOTICES.md) cover bundled source, models, data and research references.
 
-## Credits
-
 InstantMAP uses [COLMAP](https://github.com/colmap/colmap), [CudaSift](https://github.com/Celebrandil/CudaSift), [InstantGS](https://github.com/jonggul2/InstantGS) and optionally [ZipDepth](https://github.com/fabiotosi92/ZipDepth). We thank the authors of [InstantSfM](https://github.com/cre185/InstantSfM) and [PGSR](https://github.com/zju3dv/PGSR) for their research.
+
+</details>

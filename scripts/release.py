@@ -27,6 +27,8 @@ EXTRA = {'bin/instantmap','frontend/garden.bin','runtime/fast/gpu/vendor/LICENSE
          'docs/nvs-scenes.csv','docs/render-gallery.csv','docs/assets/novel-views.jpg',
          'docs/assets/cloud.jpg','docs/assets/view.jpg',
          'docs/assets/cloud.zh-CN.jpg','docs/assets/view.zh-CN.jpg'}
+EXTRA.update(f'docs/assets/badges/{name}.svg' for name in (
+    'en', 'zh', 'install', 'install-zh', 'cli', 'cli-zh', 'web', 'web-zh', 'license'))
 SKIP = {'__pycache__','pydeps','.venv','build','.DS_Store','server.py'}
 LOCAL_ONLY = {'scripts/benchmark_vggt.py', 'scripts/score_vggt.py', 'scripts/compare_v10.py',
               'scripts/render_planes.py', 'docs/VALIDATION.md'}
