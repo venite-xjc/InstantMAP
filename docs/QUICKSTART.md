@@ -53,7 +53,9 @@ bin/instantmap serve --gpu 0 --input-root /data --port 17501 --phone-port 17502
 
 Open the [desktop workbench](http://127.0.0.1:17501/). From **Home**, select **Use photos or video** and choose an image folder or video on the GPU host. Select **SfM only** for cameras and sparse points, or **SfM + 3DGS** to explore new views. Click **Reconstruct**. Video opens **Advanced options** with sequential matching enabled. Results appear above the settings. Click **Save results** to pick an output folder, or select **Save automatically** before running.
 
-To use InstantPGSR, select **SfM + 3DGS**, then InstantPGSR and optionally ZipDepth. For phone captures, choose **After capture** in **Phone scan** before stopping. The server remembers the selection across capture rounds. It defaults to InstantGS. InstantPGSR V2 Fast and Full both support optional ZipDepth supervision. Live previews always use InstantGS and show RGB. Once a PGSR result is ready, switch between RGB, depth and camera-space normals at the same viewpoint. Depth uses scene units, with warm colors close to the camera and cool colors farther away.
+Ordinary offline jobs default to InstantGS. Select **SfM + 3DGS** to switch to InstantPGSR.
+
+Phone scans use InstantGS for live RGB previews. When you stop a scan or finish adding views, the full installation defaults to **InstantPGSR Fast**. Change **Phone scan → After capture** to use Full or InstantGS. The server remembers your choice. If InstantPGSR V2 is unavailable, the service uses InstantGS. Both PGSR presets support optional ZipDepth supervision. Once a PGSR result is ready, switch between RGB, depth and camera-space normals at the same viewpoint. Depth uses scene units, with warm colors close to the camera and cool colors farther away.
 
 After capture, change the trainer and click **Rebuild offline** to recompute poses and Gaussians from the same photos. The live page retains the previous version for comparison. You can add photos from the latest model. Saving a phone model leaves the desktop preview intact.
 

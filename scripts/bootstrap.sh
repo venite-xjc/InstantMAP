@@ -14,6 +14,7 @@ with_zipdepth=0
 with_tensorrt=0
 with_online=0
 usage() {
+    echo "Default target: $default_target"
     cat <<'HELP'
 Usage: bash scripts/bootstrap.sh [sfm|full] [--reuse|--check] [--with-online]
        [--skip-pgsr | --with-zipdepth | --with-tensorrt]
@@ -21,7 +22,8 @@ Usage: bash scripts/bootstrap.sh [sfm|full] [--reuse|--check] [--with-online]
 sfm    Build standalone SfM, without Torch or InstantGS.
 --with-online  Add incremental tracking and BA to standalone SfM. Included in full.
 full   Build SfM, InstantGS, InstantPGSR V2, streaming adapters and Web service.
-       The default uses a project virtualenv and a pinned InstantGS checkout.
+       Includes InstantPGSR Fast for post-capture reconstruction by default.
+       Uses a project virtualenv and a pinned InstantGS checkout.
 --reuse  Use the current environment and prebuilt InstantGS. Only explicitly
          requested ZipDepth or TensorRT components can trigger downloads.
 --check  Offline verification only. No installs, builds or downloads.

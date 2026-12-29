@@ -67,7 +67,7 @@ CUDA_VISIBLE_DEVICES=0 bash scripts/bootstrap.sh full
 bin/instantmap doctor --gpu 0
 ```
 
-安装脚本会创建 `.venv`、下载 InstantGS 并编译 CUDA 扩展。安装后可以直接[打开工作台](#手机实时建图)或在命令行重建。只需要 SfM 或想启用 ZipDepth 时，**替换上面的 `bootstrap.sh full` 那一行**，从下表选一条即可。
+完整安装会创建 `.venv`，默认下载 InstantGS 并编译 **InstantGS 和 InstantPGSR V2**。安装后可以直接[打开工作台](#手机实时建图)或在命令行重建。只需要 SfM 或想启用 ZipDepth 时，**替换上面的 `bootstrap.sh full` 那一行**，从下表选一条即可。
 
 | 用途 | 安装命令 |
 |---|---|
@@ -107,7 +107,7 @@ bin/instantmap gs -i ./walk.mp4 --fps 5 --width 1280 -o ./results/walk
   <img src="docs/assets/workbench-live.png" width="100%" alt="InstantMAP 手机扫描界面，右侧提供停拍重建设置和拍摄提示">
 </picture>
 
-*拍摄时，InstantGS 实时更新预览。图中选择了停拍后用 InstantPGSR 重新优化场景，也可以勾选 ZipDepth 深度监督。*
+*拍摄时用 InstantGS 实时预览，停拍后默认用 InstantPGSR 快速档重建。可在「停拍后重建」中切换到全量档或 InstantGS。ZipDepth 深度监督按需开启。*
 
 在 GPU 工作站上安装完整版，将 `--input-root` 指向该机器上已有的目录。
 

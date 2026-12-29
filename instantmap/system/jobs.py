@@ -9,6 +9,8 @@ import tempfile
 import time
 import traceback
 
+from runtime.stream import phone_refit
+
 from .pipeline import check_distortion, destination, zipdepth_options
 from .capabilities import discover, zipdepth_status
 from .storage import Storage, result_cache
@@ -41,7 +43,9 @@ class Jobs:
         self.worker=Worker(self.state)
         # Inspect the operator-selected extension once before accepting requests.
         self.pgsr=discover() if self.worker.default_backend in ('instantgs','instantpgsr') else None
-        self.phone_refit=dict(backend='instantgs')
+        self.refit_path=self.state/'service'/'phone-refit.json'
+        self.refit_path.parent.mkdir(exist_ok=True,mode=0o700)
+        self.phone_refit=phone_refit.restore(self.refit_path,self.pgsr)
         self.empty=self.state/'service'/'blank'
         self.resetting=False
         self.status=dict(state='idle',blank=self.empty.exists())

@@ -13,7 +13,7 @@ from .jobs import Jobs
 import uvicorn
 from control import Controller,Phone,valid,HERE
 from recording import CaptureError
-import phone_refit
+from runtime.stream import phone_refit
 import view_quality
 
 hub=Controller()
@@ -40,9 +40,7 @@ async def life(app):
         listener=PhoneListener(options)
         mobile=await listener.refresh()
         if not options.phone_ip:watcher=asyncio.create_task(watch_local())
-    hub.start()
-    if hub.current:
-        hub.current.refit_options=jobs.phone_refit
+    hub.start(refit_options=jobs.phone_refit)
     jobs.prime()
     print(f"InstantMAP  {desktop}/  •  GPU {jobs.gpu}",flush=True)
     if options.open:
@@ -527,12 +525,13 @@ async def phone(ws:WebSocket):
                             verify_target(task,pickup['rid'],pickup['generation'])
                             bound=task.extra.begin(pickup['frame'],pickup['mono'],pickup['limit'],task.offline.output)
                             bound.excluded=task.offline.excluded
+                            bound.phone_refit=jobs.phone_refit
                             pickup['used']=True
                         else:
                             bound=Phone(record=True)
+                            bound.phone_refit=jobs.phone_refit
                             hub.change('phone',15,bound)
                             paired_run=hub.current.i
-                        bound.phone_refit=jobs.phone_refit
                     incoming=bound
                     deadline=monotonic()+45
                     while not incoming.armed.is_set():
@@ -688,9 +687,6 @@ def serve(a):
     mobile='' if a.no_phone else (a.mobile_url or '').rstrip('/')
     viewer_key=secrets.token_hex(32)
     jobs=Jobs(a,hub)
-    (jobs.state/'service').mkdir(exist_ok=True,mode=0o700)
-    jobs.refit_path=jobs.state/'service'/'phone-refit.json'
-    jobs.phone_refit=phone_refit.restore(jobs.refit_path,jobs.pgsr)
     from postcapture import OfflinePass
     OfflinePass.planes_enabled=bool(jobs.pgsr and jobs.pgsr.installed)
     uvicorn.run(app,host='127.0.0.1',port=a.port,access_log=False,ws_max_size=1250000,ws_max_queue=8,

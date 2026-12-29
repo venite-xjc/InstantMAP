@@ -1,6 +1,6 @@
 # InstantPGSR V2
 
-InstantMAP 的可选离线训练器。它从无位姿图片或视频生成 COLMAP 模型、标准 SH3 高斯 PLY，以及可选视角的平面图。默认训练器、上游 InstantGS 源码和手机实时重建保持原样。
+InstantPGSR V2 随 InstantMAP 完整版安装，从无位姿图片或视频生成 COLMAP 模型、标准 SH3 高斯 PLY 和平面图。手机停拍后默认使用快速档，普通离线任务仍默认使用 InstantGS。
 
 ## 构建与运行
 
@@ -27,7 +27,7 @@ bin/instantmap gs --gpu 0 --backend instantpgsr --pgsr-preset full -i /data/scen
 
 ### 手机采集与可视化
 
-在桌面「手机扫描」页选择「停拍后重建」中的 Fast 或 Full。首次采集和补拍都沿用实时 InstantGS，停止后使用所选训练器从全部原图重建。每轮可单独选择。从 0.7 起，手机停拍的 PGSR 与 InstantGS 共用基于稀疏点的自由空间和投影尺寸约束。第 380、570、740、865、935 步对空域冲突高斯降低透明度并限制过大尺度，可用 `INSTANTMAP_GUARD=0` 关闭。这项筛查没有引入 PGSR 跨视角匹配损失，与命令行 `--geometry` 分开配置。保存输出会保留 `planes/first.npz` 和可供重开的 `.instantmap/`。
+「手机扫描 → 停拍后重建」默认选择 InstantPGSR Fast，可改为 Full 或 InstantGS，服务端会记住选择。首次采集和补拍都沿用实时 InstantGS，停止后使用所选训练器从全部原图重建。每轮可单独选择。从 0.7 起，手机停拍的 PGSR 与 InstantGS 共用基于稀疏点的自由空间和投影尺寸约束。第 380、570、740、865、935 步对空域冲突高斯降低透明度并限制过大尺度，可用 `INSTANTMAP_GUARD=0` 关闭。这项筛查没有引入 PGSR 跨视角匹配损失，与命令行 `--geometry` 分开配置。保存输出会保留 `planes/first.npz` 和可供重开的 `.instantmap/`。
 
 在工作台打开当前、上版或保存的 PGSR 模型，可在同一相机下切换 RGB、深度和法线。几何视图使用当前相机重新渲染，和首帧导出图互相独立。深度使用沿相机 Z 轴的场景深度，色带用参考视角内稀疏点的第 5 和 95 百分位确定，固定参考帧时转动视角会沿用同一色带。近处暖，远处冷。法线在相机坐标系内归一化，XYZ 映射到 RGB。透明度低于 0.5 或深度无效的像素以黑色显示。
 

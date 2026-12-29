@@ -67,7 +67,7 @@ CUDA_VISIBLE_DEVICES=0 bash scripts/bootstrap.sh full
 bin/instantmap doctor --gpu 0
 ```
 
-The installer creates `.venv`, fetches InstantGS and builds the CUDA extensions. You can now [open the workbench](#live-capture) or reconstruct from the command line. For SfM alone or optional ZipDepth support, **replace the `bootstrap.sh full` line** with one command below.
+The full installer creates `.venv` and builds **InstantGS and InstantPGSR V2** by default. You can now [open the workbench](#live-capture) or reconstruct from the command line. For SfM alone or optional ZipDepth support, **replace the `bootstrap.sh full` line** with one command below.
 
 | What you want | Build command |
 |---|---|
@@ -107,7 +107,7 @@ Video files use sequential matching automatically. For a directory of frames in 
   <img src="docs/assets/workbench-live.png" width="100%" alt="InstantMAP Phone scan, with capture tips and after-capture settings">
 </picture>
 
-*InstantGS updates the preview as you scan. Here, InstantPGSR is selected to refine the scene when you stop, with optional ZipDepth supervision.*
+*InstantGS updates the live preview. When you stop scanning, InstantPGSR Fast refines the scene by default. Choose Full or InstantGS under **After capture**. ZipDepth is optional.*
 
 Install the full build on your GPU workstation. Point `--input-root` at an existing folder on that machine.
 

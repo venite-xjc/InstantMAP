@@ -280,7 +280,7 @@ class Controller:
         self.shutdown=Event()
         self.available=models()
 
-    def start(self):
+    def start(self, *, refit_options=None):
         replay=os.environ.pop('STREAM_REPLAY_CAPTURE','')
         restore=os.environ.pop('STREAM_RESTORE_MODEL',None)
         if restore is None and not replay:
@@ -292,6 +292,8 @@ class Controller:
             if replay and replay!=cid:raise ValueError('Mismatched archive')
             _,count=saved_capture(cid)
             phone=ArchivePhone(cid)
+            if refit_options is not None:
+                phone.phone_refit=refit_options
             if restore:
                 phone.restore=restore
                 phone.restore_only=not replay

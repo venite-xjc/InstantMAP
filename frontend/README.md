@@ -34,7 +34,7 @@
 
 ## 停拍训练器和几何预览
 
-实时采集和补拍过程都使用 InstantGS 预览。桌面手机扫描页的「停拍后重建」默认为 InstantGS，服务端支持 InstantPGSR V2 时还可选择快速或全量。若 `catalog.zipdepth_available` 为真，可在这两种模式下启用 ZipDepth，默认权重为 `0.5`，上限由 `catalog.zipdepth_weight_max` 指定，新版为 `10`。若服务器返回 `catalog.pgsr_distortion_default`，可独立调整 `pgsr_distortion`，范围为 `[0, 10]`，默认 `0.4`，设为 `0` 关闭。
+实时采集和补拍过程都使用 InstantGS 预览。「停拍后重建」优先显示服务端已保存的选择。首次使用时，有 InstantPGSR V2 的服务默认选择快速档，否则选择 InstantGS。若 `catalog.zipdepth_available` 为真，可在这两种模式下启用 ZipDepth，默认权重为 `0.5`，上限由 `catalog.zipdepth_weight_max` 指定，新版为 `10`。若服务器返回 `catalog.pgsr_distortion_default`，可独立调整 `pgsr_distortion`，范围为 `[0, 10]`，默认 `0.4`，设为 `0` 关闭。
 
 - `stats.phone_refit` 表示服务端当前设置。修改后，桌面通过 `phone_refit` 请求同步，收到确认即生效，各个桌面共享设置。每次停拍时锁定本轮设置，重建期间的修改用于下一轮。若 `catalog.zipdepth_patch` 为真，开启 ZipDepth 后自动附加 `zipdepth_patch=0.5`，离线页、自动停拍、补拍和原位重跑共用该设置。
 - 当 `stats.can_rerun` 为真，手动重跑将 `run_id`、`round` 和当前设置随 `/ws/view` 的 `rerun` 请求发送。服务端将新模型登记为同一手机会话的下一版，保留上一版。手机模型保存用 `/ws/jobs` 的 `export_phone`，传入 `isolate=true`、`run_id` 和 `round`。这两项操作都不替换桌面离线任务。

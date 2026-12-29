@@ -41,7 +41,7 @@ If GitHub asks you to sign in, use an account with repository access. With a Git
 
 ### 3. Build and verify
 
-For the workbench, phone capture and both Gaussian trainers, run the following on GPU 0. To build just SfM or include ZipDepth, choose a different build from the table to replace the first line. On a multi-GPU host, use the same device index for the build and `--gpu`.
+The default full build includes InstantGS and InstantPGSR V2. With the full Git checkout, `bash scripts/bootstrap.sh` and `bash scripts/bootstrap.sh full` install the same components. The example uses GPU 0. To build just SfM or include ZipDepth, choose a different build from the table to replace the first line. On a multi-GPU host, use the same device index for the build and `--gpu`.
 
 ```bash
 CUDA_VISIBLE_DEVICES=0 bash scripts/bootstrap.sh full
@@ -61,6 +61,8 @@ The installer creates `.venv`, installs the Python packages, compiles the native
 Look for **SfM OK** in the build log. The full build also prints **InstantGS + Stream + Web OK** and **InstantPGSR V2 OK**. ZipDepth and TensorRT are optional. To repeat the checks offline, append `--check` to the chosen build command, keeping any feature flags. Use `--reuse` only with an existing environment that already has the required packages and, for `full`, a built InstantGS extension.
 
 The separate `InstantMAP-SfM.zip` archive has its own launcher instructions. After building, run `source scripts/env.sh` in Bash and use `python -m instantmap.sfm --help`. The examples below use the full Git checkout.
+
+Phone scans use InstantGS for the live preview and InstantPGSR Fast after capture. A saved trainer choice takes precedence. If V2 is unavailable, the service uses InstantGS. The CLI and ordinary offline jobs still default to InstantGS.
 
 ### 4. Try a reconstruction
 
@@ -174,7 +176,9 @@ cd "$HOME/code/InstantMAP"
 
 ### 第三步　安装并检查
 
-- **完整版** 包含网页工作台、手机扫描、InstantGS 和 InstantPGSR，直接运行下面两行。
+从 Git 克隆完整仓库后，`bash scripts/bootstrap.sh` 和 `bash scripts/bootstrap.sh full` 都会安装完整版。
+
+- **完整版** 包含网页工作台、手机扫描、InstantGS 和 InstantPGSR V2，直接运行下面两行。
 - **仅 SfM** 时，把第一行末尾的 `full` 换成 `sfm`。需要增量式 SfM 时用 `sfm --with-online`。
 - **启用 ZipDepth** 时，在第一行末尾加 `--with-zipdepth` 或 `--with-tensorrt`。详见[安装选项](#选择安装范围)。
 
@@ -187,7 +191,9 @@ bin/instantmap doctor --gpu 0
 
 脚本自动创建 `.venv`，安装依赖，编译原生库并检查。完整版还会下载固定版本的 InstantGS，以及 PyTorch 2.8.0 和 torchvision 0.23.0 的 cu128 安装包。首次安装需要能访问 PyPI、GitHub 和 `download.pytorch.org`。后续使用 `bin/instantmap` 会自动加载环境。
 
-安装日志出现 **SfM OK** 代表 SfM 通过检查。完整版还会显示 **InstantGS + Stream + Web OK** 和 **InstantPGSR V2 OK**。默认安装允许 ZipDepth 和 TensorRT 显示未安装。以后在原安装命令末尾加 `--check`，保留其他功能选项，就能离线复检。
+安装日志出现 **SfM OK** 代表 SfM 通过检查。完整版还会显示 **InstantGS + Stream + Web OK** 和 **InstantPGSR V2 OK**。ZipDepth 和 TensorRT 是可选组件，默认不安装。以后在原安装命令末尾加 `--check`，保留其他功能选项，就能离线复检。
+
+手机扫描和补拍时使用 InstantGS 实时预览，停拍后默认使用 InstantPGSR 快速档。服务端优先使用已保存的选择。若 V2 不可用，停拍后会使用 InstantGS。命令行和普通离线任务仍默认使用 InstantGS。
 
 ### 第四步　试跑一次 SfM
 
@@ -261,7 +267,7 @@ Windows 浏览器通过本机回环端口访问 WSL 服务。手机 HTTPS 在 Wi
 | --- | --- |
 | `bash scripts/bootstrap.sh sfm` | 图像目录 → COLMAP 稀疏模型。只安装 `requirements-sfm.txt`，无需 PyTorch、InstantGS 或 Web 服务。 |
 | `bash scripts/bootstrap.sh sfm --with-online` | 同时安装离线和增量式 SfM，无需训练器。使用 `sfm --check --with-online` 验证。 |
-| `bash scripts/bootstrap.sh full` | 安装 SfM、InstantGS、InstantPGSR V2、流式重建和网页服务。默认重建仍使用 InstantGS。 |
+| `bash scripts/bootstrap.sh full` | 安装 SfM、InstantGS、InstantPGSR V2、流式重建和网页服务。手机停拍后默认使用 InstantPGSR 快速档。 |
 | `bash scripts/bootstrap.sh full --with-zipdepth` | 完整安装并获取 ZipDepth Base 源码和权重，在 GPU 上验证 PyTorch 推理。 |
 | `bash scripts/bootstrap.sh full --with-tensorrt` | 包含 ZipDepth，为当前 GPU 构建或复用 TensorRT FP16 引擎并验证推理。 |
 | `bash scripts/bootstrap.sh full --check` | 检查 Python 环境、驱动、动态库和模块导入。单独的子进程验证 InstantPGSR，避免与 InstantGS 加载同名模块。也可换成 `sfm --check`。 |

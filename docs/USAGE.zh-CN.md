@@ -28,7 +28,7 @@ CUDA_VISIBLE_DEVICES=0 bash scripts/bootstrap.sh full
 CUDA_VISIBLE_DEVICES=0 bash scripts/bootstrap.sh full --check
 ```
 
-可选的 [InstantPGSR V2](INSTANTPGSR.md) 将 RGB 与平面渲染的前向和反向融合。每步做整图深度和法线一致性监督，默认快速档轮换批内视角。加 `--pgsr-preset full` 可以同时覆盖批内所有视角。完整安装默认构建独立的 InstantPGSR 扩展，手机实时链路继续使用 InstantGS。
+完整版自带的 [InstantPGSR V2](INSTANTPGSR.md) 将 RGB 与平面渲染的前向和反向融合。每步做整图深度和法线一致性监督，默认快速档轮换批内视角。加 `--pgsr-preset full` 可以同时覆盖批内所有视角。完整安装默认构建独立的 InstantPGSR 扩展，手机实时链路继续使用 InstantGS。
 
 首次安装时，可按需要用以下一条命令替换上面的 `full` 构建命令。ZipDepth 默认不下载，安装后仍需在任务中显式开启。TensorRT 选项已包含 ZipDepth，首次会下载额外依赖并在当前 GPU 上编译引擎。
 
@@ -91,7 +91,7 @@ python3 -m instantmap connect my-gpu-host --start --project code/InstantMAP \
 
 首次进入空闲工作台时，首页提供「从照片或视频重建」「手机扫描」和「打开已保存的场景」。可拖动示例点云练习旋转，按 R 复位。右上角「入门指南」随时可用。返回首页会保留当前任务和手机配对。
 
-离线页在「SfM + 3DGS」下选择训练器。手机扫描页单独设置 **停拍后重建**，默认 InstantGS，可切换到 InstantPGSR V2 的 Fast 或 Full，按需勾选「ZipDepth 深度监督」。设置保存在服务端，对首次停拍和补拍均生效。每次停止时锁定当轮选择，之后更改可用于下一轮或「重新离线重建」。拍摄和补拍中的实时预览始终使用 InstantGS。
+离线页的「SfM + 3DGS」默认使用 InstantGS。手机扫描页的 **停拍后重建** 默认使用 **InstantPGSR 快速档**，也可以选择全量档或 InstantGS。两个 PGSR 档位均可按需勾选「ZipDepth 深度监督」。若 V2 不可用，停拍后使用 InstantGS。设置保存在服务端，对首次停拍和补拍均生效。每次停止时锁定当轮选择，之后更改可用于下一轮或「重新离线重建」。拍摄和补拍中的实时预览始终使用 InstantGS。
 
 新版 InstantPGSR V2 默认用 [distortion loss](INSTANTPGSR.md) 收拢同一射线上的多层表面。Fast、Full 的默认权重均为 0.4，取值范围为 [0, 10]。网页可在离线任务和手机停拍后的重建选项中单独调整这项权重。命令行可加 `--pgsr-distortion 0` 关闭，或在服务启动前设置 `INSTANTPGSR_DISTORTION`。实际权重见 `metrics.json` 的 `pgsr.distortion`。
 

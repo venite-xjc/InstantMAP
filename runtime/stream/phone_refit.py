@@ -57,7 +57,9 @@ def restore(path, pgsr):
     except FileNotFoundError:
         pass
     except (OSError, ValueError):
-        logging.warning('Stored phone trainer unavailable. Using InstantGS.')
+        logging.warning('Stored phone trainer unavailable. Using the default for this installation.')
+    if pgsr and 'fast' in pgsr.presets:
+        return normalize(dict(backend='instantpgsr'))
     return dict(backend='instantgs')
 
 
