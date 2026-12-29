@@ -24,7 +24,7 @@ EXTRA = {'bin/instantmap','frontend/garden.bin','runtime/fast/gpu/vendor/LICENSE
          'docs/sfm-benchmarks.csv','docs/sfm-solver.csv',
          'docs/assets/workbench.jpg','docs/assets/workbench-gs.jpg','docs/assets/showcase.jpg',
          'docs/assets/workbench-live.png','docs/assets/workbench-live-dark.png',
-         'docs/nvs-scenes.csv','docs/InstantMAP.pdf',
+         'docs/nvs-scenes.csv',
          'docs/assets/cloud.jpg','docs/assets/view.jpg',
          'docs/assets/cloud.zh-CN.jpg','docs/assets/view.zh-CN.jpg'}
 SKIP = {'__pycache__','pydeps','.venv','build','.DS_Store','server.py'}

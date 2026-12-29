@@ -22,7 +22,7 @@
 
 *Garden · 185 张照片，32,023 个稀疏点。切到 [3DGS 视图](docs/assets/workbench-gs.jpg) 看同一次重建的 175 万个高斯。*
 
-[技术报告（英文 PDF）](docs/InstantMAP.pdf) · [场景图集](docs/SCENES.md) · [软件引用](CITATION.cff) · [Apache-2.0](LICENSE)
+[场景图集](docs/SCENES.md) · [软件引用](CITATION.cff) · [Apache-2.0](LICENSE)
 
 ## 速度与质量
 

@@ -22,7 +22,7 @@ Start with photos or video and reconstruct a scene in seconds without known came
 
 *Garden · 185 photos, 32,023 sparse points. Switch to the [3DGS view](docs/assets/workbench-gs.jpg) to see the same scene rendered with 1.75 million Gaussians.*
 
-[Technical report (PDF)](docs/InstantMAP.pdf) · [Scene gallery](docs/SCENES.md) · [Cite InstantMAP](CITATION.cff) · [Apache-2.0](LICENSE)
+[Scene gallery](docs/SCENES.md) · [Cite InstantMAP](CITATION.cff) · [Apache-2.0](LICENSE)
 
 ## Benchmarks
 
