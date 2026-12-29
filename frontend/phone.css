@@ -98,6 +98,24 @@ header { display: flex; align-items: center; gap: 12px }
   --text: #f1f4f5;
 }
 #camera { width: 100%; height: 100%; object-fit: contain; position: absolute; inset: 0; background: black }
+/* The lens controls are outside the capture canvas and only appear before recording. */
+#lensBar {
+  position: absolute; inset: 10px 10px auto;
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+}
+#lensBar > div, #switchLens {
+  background: #0a0c0fe8; color: #edf6f5;
+  border: 1px solid #ffffff36; border-radius: 10px;
+  padding: 7px 11px; font-size: 13px; font-weight: 580;
+}
+#lensBar > div { min-width: 0 }
+#lensName { display: block; font-size: 11px; color: #c5d6d7; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+#switchLens { min-height: 44px; flex: none; color: #8be9d4 }
+#switchLens:disabled { opacity: 1; color: #a2abb4 }
+#lensHint { font-size: 13px; color: var(--muted); text-align: center; text-wrap: balance }
+[data-stage="lens"] #reference { inset: auto 10px 10px auto }
+[data-stage="lens"] #stop { color: var(--text); background: var(--panel); border-color: var(--stroke) }
+[data-stage="lens"] #stop svg { display: none }
 /* A separate monitor keeps overlays and the renderer out of the capture canvas. */
 #previewModes, #mapPreview {
   position: absolute;
@@ -196,9 +214,10 @@ header { display: flex; align-items: center; gap: 12px }
 #previewModes:not([hidden]) ~ #pickupProgress { max-width: calc(100% - 177px) }
 #mapPreview:not([hidden]) ~ #pickupProgress { max-width: calc(100% - 201px) }
 /* Leave the camera clear. Only the current step or live guidance uses the control rail. */
+:root:not([data-stage="lens"]) :is(#lensBar,#lensHint,#confirmLens),
 :root:not([data-stage="setup"]) :is(.mode,#guide > svg,#steps,#suggestion,#referencePreview),
 :root:not([data-stage="capturing"]) :is(.numbers,#notice,#captureSaved),
-:root:not([data-stage="setup"],[data-stage="capturing"]) .prefs,
+:root:not([data-stage="setup"],[data-stage="lens"],[data-stage="capturing"]) .prefs,
 :root:not([data-stage="setup"],[data-stage="paused"]) #privacy,
 :root:not([data-stage="processing"],[data-stage="complete"]) #savedImages,
 :root:not([data-stage="setup"],[data-stage="paused"]) #start { display: none }

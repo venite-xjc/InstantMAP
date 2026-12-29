@@ -47,11 +47,11 @@ const strings = {
   retry: ['立即重连', 'Reconnect now'],
   reconnectTip: ['请检查手机和电脑的网络。保持页面打开，手机会自动重连。', 'Check the network on both devices. Keep this page open to reconnect automatically.'],
   authorize: ['允许使用相机', 'Allow camera access'],
-  authorizeTip: ['点击开始，按提示授权。', 'Tap Start to use the camera.'],
+  authorizeTip: ['打开相机，预览并选择镜头。', 'Open the camera to preview and choose a lens.'],
   scanStep: ['沿主体慢慢移动', 'Move slowly sideways'],
   scanTip: ['让前后画面至少有一半重叠。', 'Overlap views by half.'],
   alignStep: ['回到参考位置', 'Return to the reference'],
-  alignTip: ['开始补拍后，对齐参考图中的细节。', 'Match the image when the camera opens.'],
+  alignTip: ['使用原来的镜头，对齐参考图再开始补拍。', 'Use the same lens and match the reference before starting.'],
   pickupStep: ['慢慢向侧面移动', 'Move slowly sideways'],
   pickupTip: ['逐渐移向缺失区域，至少补拍 3 帧。', 'Move into the gap for at least 3 frames.'],
   finishStep: ['结束并重建', 'Finish & rebuild'],
@@ -66,8 +66,15 @@ const strings = {
   fps: ['发送帧率', 'Target frame rate'],
   privacy: ['720p 原图、时间戳和优化日志保存在服务器。', 'The server saves 720p images, timestamps and optimization logs.'],
   saved: ['服务器已保存 {0} 张照片', 'Saved on server · {0}'],
-  start: ['开始扫描', 'Start scan'],
-  restart: ['开始新采集', 'Start new capture'],
+  openCamera: ['打开相机', 'Open camera'],
+  start: ['开始采集', 'Start capture'],
+  switchLens: ['切换镜头', 'Switch lens'],
+  lensCount: ['后置镜头 {0}/{1}', 'Rear lens {0}/{1}'],
+  lensCurrent: ['当前镜头', 'Current camera'],
+  lensHint: ['仅在手机上预览。开始采集后无法切换镜头。', 'Local preview only. Choose your lens before starting capture.'],
+  lensSingle: ['浏览器没有提供其他可选镜头。确认画面后再开始采集。', 'No other camera is available in this browser. Check the preview before starting.'],
+  lensSwitching: ['正在切换镜头…', 'Switching lenses…'],
+  lensFailed: ['无法打开所选镜头，请确认当前画面。', 'Could not open that lens. Check the current preview.'],
   startMore: ['开始补拍', 'Add views'],
   cancel: ['取消', 'Cancel'],
   stop: ['结束并重建', 'Finish & rebuild'],
@@ -103,7 +110,7 @@ const strings = {
   matches: ['参考内点 {0}', '{0} reference inliers'],
   camera: ['正在开启摄像头', 'Opening camera'],
   permission: ['请允许此页面访问后置摄像头。', 'Allow access to the rear camera.'],
-  permissionDenied: ['请在浏览器的网站设置中允许相机访问，再点开始。', 'Allow camera access in the browser’s site settings, then try again.'],
+  permissionDenied: ['请在浏览器的网站设置中允许相机访问，再点「打开相机」。', 'Allow camera access in the browser’s site settings, then tap Open camera.'],
   cameraBusy: ['请关闭占用摄像头的应用，然后重试。', 'Close other apps using the camera and try again.'],
   waiting: ['正在连接重建服务…', 'Connecting to the reconstruction service…'],
   paused: ['采集已暂停', 'Capture paused'],
@@ -195,6 +202,8 @@ let sent = 0, confirmed = 0, dropped = 0, pending = 0, lastAck = 0, encoding = f
 let measuredAt = 0, base = 0, disconnectTimer;
 let reusable = false, offerId, limitReached=false;
 let supplement = false, submitted = false, begun = false, overlap = false;
+const lensKey = 'instantmap.phoneLens';
+let lenses = [], lensId = '', lensBusy = false, lensFailed = false;
 let previewMode = '', previewId = 0, expanded = false, cloud, rgbUrl, lastPreview;
 const wire = new window.Wire('phone', {fps:()=>rate, state:connection, message:receive, image:showPreview});
 
@@ -352,6 +361,7 @@ $('reference').onclick = () => {
 };
 function connection(state, info={}) {
   $('start').disabled = state !== 'ready';
+  if (active && !begun) updateLensControls();
   $('retry').hidden = state !== 'offline' || active;
   if (state === 'ready') {
     reusable = info.sessionReuse === true;
@@ -388,8 +398,8 @@ function connection(state, info={}) {
     supplement = mode;
     setupSteps(mode);
     label('phoneMode', mode ? 'resume' : 'live', info.reference_frame ?? '—');
-    label('startLabel', mode ? 'startMore' : 'start');
-    label('stopLabel', mode ? 'stopMore' : 'stop');
+    label('confirmLens', mode ? 'startMore' : 'start');
+    label('stopLabel', active && !begun ? 'cancel' : mode ? 'stopMore' : 'stop');
     if (mode && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(info.reference_jpeg || '')) {
       $('referenceImage').src = $('referencePreview').src = info.reference_jpeg;
       $('referencePreview').hidden = false;
@@ -476,7 +486,7 @@ function receive(msg) {
     limitReached = msg.reason === 'frame_limit' || msg.reason === 'map_limit';
     waitForOffer('processing');
   }
-  if (msg.type === 'armed' && active) {
+  if (msg.type === 'armed' && active && begun) {
     armed = true;
     // A local phone bridge can be newer than the GPU service it connects to.
     const canPreview = msg.preview === 'IMV1';
@@ -555,9 +565,11 @@ function stop(signal, reason) {
   begun = false;
   clearTimeout(disconnectTimer);
   disconnectTimer = null;
-  stream?.getTracks().forEach(track => track.stop());
-  stream = null;
-  video.srcObject = null;
+  releaseCamera();
+  lenses = [];
+  lensId = '';
+  lensBusy = lensFailed = false;
+  $('reference').hidden = true;
   armed = encoding = active = false;
   resetPreview('');
   pending = 0;
@@ -579,14 +591,181 @@ function stop(signal, reason) {
     guide('completeMore', delivered ? 'processing' : 'verify', 'complete');
     return;
   }
-  if (!supplement && delivered) label('startLabel', 'restart');
   if (reason) guide(reason === 'permissionDenied' ? 'cameraBlocked' : 'paused', reason, 'paused');
   else if (delivered) guide('complete', 'processing', 'paused');
   else if (supplement) guide('more', 'align');
   else guide('landscape', 'process');
 }
 
-async function start() {
+function releaseCamera() {
+  stream?.getTracks().forEach(track => {
+    track.onended = null;
+    track.stop();
+  });
+  stream = null;
+  video.srcObject = null;
+}
+
+function facingModes(camera) {
+  try { return camera.getCapabilities?.().facingMode || []; } catch { return []; }
+}
+
+function frontCamera(camera) {
+  const facing = facingModes(camera);
+  return camera.getSettings?.().facingMode === 'user' ||
+    (facing.includes('user') && !facing.includes('environment')) ||
+    /\b(front|user|selfie|facetime)\b|前置|正面|前[摄攝镜鏡]/i.test(camera.label || '');
+}
+
+// Camera IDs and enumeration order do not identify a physical lens.
+function rearLensRank(camera) {
+  const name = (camera.label || '').trim().toLowerCase().replace(/[-_]/g, ' ');
+  if (/\b(front|user|selfie|facetime|ultra\w*|super\s*wide|tele\w*|macro|depth|dual|triple)\b/.test(name) ||
+      /前置|正面|超[广廣]|[长長]焦|微距|景深|[双雙三][摄攝广廣镜鏡]/.test(name)) return 0;
+  const power = name.match(/(\d+(?:\.\d+)?)\s*[x×](?!\w)/);
+  if (power && Number(power[1]) !== 1) return 0;
+  const facing = facingModes(camera);
+  if (facing?.includes('user') && !facing.includes('environment')) return 0;
+  if (/\b(main|primary) camera\b|主摄|主攝|主镜头|主鏡頭/.test(name)) return 3;
+  if (!facing?.includes('environment') && !/\b(back|rear|environment)\b|后置|後置|背面/.test(name)) return 0;
+  if (power || /\b(main|primary|standard)\b|标准|標準/.test(name)) return 3;
+  if (/\bwide(?:angle)?\b|广角|廣角/.test(name)) return 2;
+  return /^(back camera|rear camera|(?:后置|後置|背面)(?:摄像头|攝像頭|相机|相機))$/.test(name) ? 1 : 0;
+}
+
+// Keep all selectable rear lenses in browser order, even when labels are just numbers.
+async function preferredLens(session, track) {
+  const devices = await navigator.mediaDevices.enumerateDevices();
+  if (session !== generation) return;
+  const available = devices.filter(d => d.kind === 'videoinput' && d.deviceId && !frontCamera(d));
+  lenses = [...new Map(available.map(d => [d.deviceId, d])).values()];
+  const current = track.getSettings?.().deviceId;
+  let saved;
+  try { saved = localStorage.getItem(lensKey); } catch {}
+  if (lenses.some(d => d.deviceId === saved)) return saved === current ? '' : saved;
+  const [best, next] = lenses.map(d => ({id:d.deviceId, rank:rearLensRank(d)}))
+    .sort((a,b) => b.rank - a.rank);
+  if (best && best.id !== current && (frontCamera(track) ||
+      (best.rank > rearLensRank(track) && best.rank !== next?.rank))) return best.id;
+}
+
+async function openCamera(session, requested) {
+  const media = navigator.mediaDevices;
+  const defaults = {
+    facingMode:{ideal:'environment'}, width:{ideal:1280}, height:{ideal:720}, frameRate:{ideal:30,max:30}
+  };
+  async function open(deviceId) {
+    const video = deviceId ? {...defaults, deviceId:{exact:deviceId}} : defaults;
+    const camera = await media.getUserMedia({audio:false, video});
+    if (session !== generation) {
+      camera.getTracks().forEach(track => track.stop());
+      return;
+    }
+    const track = camera.getVideoTracks()[0];
+    const actual = track.getSettings?.().deviceId;
+    if (deviceId && ((actual && actual !== deviceId) || frontCamera(track))) {
+      camera.getTracks().forEach(t => t.stop());
+      throw new Error('Camera selection was not applied');
+    }
+    stream = camera; // Make cancellation effective while inspecting devices.
+    return track;
+  }
+
+  // Labels may only become available after the first camera permission grant.
+  let track, preferred = requested;
+  if (!requested) {
+    track = await open();
+    if (!track) return;
+    try { preferred = await preferredLens(session, track); } catch {}
+    if (session !== generation) return;
+  }
+  if (preferred) {
+    // Some phones cannot open two cameras at once.
+    releaseCamera();
+    try {
+      track = await open(preferred);
+    } catch (error) {
+      if (session !== generation || error.name === 'NotAllowedError' || error.name === 'SecurityError') throw error;
+      // Skip the unavailable choice for this preview so the next press can advance.
+      lenses = lenses.filter(d => d.deviceId !== preferred);
+      lensFailed = true;
+      preferred = requested ? lensId : '';
+      track = await open(preferred);
+    }
+    if (!track) return;
+  }
+
+  // Reset an exposed zoom control only when 1x is in its supported range.
+  try {
+    const zoom = track.getSettings?.().zoom;
+    const range = track.getCapabilities?.().zoom;
+    if (Number.isFinite(zoom) && zoom !== 1 && range?.min <= 1 && range.max >= 1) {
+      const advanced = [{zoom:1}];
+      try {
+        await track.applyConstraints({...track.getConstraints?.(), advanced});
+      } catch (error) {
+        // Some Chromium versions require zoom separately from video constraints.
+        if (session === generation && error.name === 'OverconstrainedError') {
+          await track.applyConstraints({advanced});
+        }
+      }
+    }
+  } catch {} // Zoom is optional, including on a selected main camera.
+  if (session !== generation) return;
+  const sameName = lenses.filter(d => track.label && d.label === track.label);
+  lensId = track.getSettings?.().deviceId || preferred ||
+    (sameName.length === 1 ? sameName[0].deviceId : '');
+  return stream;
+}
+
+function updateLensControls() {
+  const index = lenses.findIndex(d => d.deviceId === lensId);
+  const other = lenses.length > 1 || (lenses.length === 1 && !!lensId && index < 0);
+  const busy = !active || begun || lensBusy || !stream || !wire.ready;
+  $('confirmLens').disabled = busy;
+  $('switchLens').disabled = busy || !other;
+  if (index < 0) label('lensCount', 'lensCurrent');
+  else label('lensCount', 'lensCount', index+1, lenses.length);
+  const name = stream?.getVideoTracks()[0]?.label;
+  $('lensName').textContent = name && name !== lensId ? name : '';
+  label('lensHint', !wire.ready ? 'disconnect' : lensBusy ? 'lensSwitching' :
+    lensFailed ? 'lensFailed' : other ? 'lensHint' : 'lensSingle');
+}
+
+async function previewLens(deviceId) {
+  const session = generation;
+  lensBusy = true;
+  lensFailed = false;
+  updateLensControls();
+  try {
+    const camera = await openCamera(session, deviceId);
+    if (!camera || session !== generation) return;
+    const track = camera.getVideoTracks()[0];
+    track.onended = () => {
+      if (session === generation && stream === camera) stop(true, 'cameraBusy');
+    };
+    video.srcObject = camera;
+    video.hidden = false;
+    await video.play();
+    if (session !== generation) return;
+    lensBusy = false;
+    $('guide').hidden = true;
+    $('reference').hidden = !supplement || !$('referenceImage').hasAttribute('src');
+    stage('lens');
+    updateLensControls();
+  } catch (error) {
+    if (session === generation) stop(false, error.name === 'NotAllowedError' ? 'permissionDenied' : 'cameraBusy');
+  }
+}
+
+$('switchLens').onclick = () => {
+  if (!active || begun || lensBusy || $('switchLens').disabled) return;
+  const index = lenses.findIndex(d => d.deviceId === lensId);
+  const next = lenses[(index+1) % lenses.length];
+  if (next && next.deviceId !== lensId) return previewLens(next.deviceId);
+};
+
+function start() {
   if (active || !wire.ready || submitted) return;
   active = true;
   // Set the default only for an explicit start, including a new pickup.
@@ -597,7 +776,7 @@ async function start() {
   inliers = undefined;
   overlap = false;
   $('phoneError').hidden = $('savedImages').hidden = $('captureSaved').hidden = true;
-  const session = ++generation;
+  ++generation;
   $('start').hidden = true;
   $('stop').hidden = false;
   label('stopLabel', 'cancel');
@@ -606,27 +785,21 @@ async function start() {
   lastTime = -1;
   measuredAt = performance.now();
   numbers();
+  return previewLens();
+}
+
+// Reuse the exact preview stream. No begin message or frame callback before confirmation.
+$('confirmLens').onclick = () => {
+  if (!active || begun || lensBusy || !stream || !wire.ready || submitted) return;
+  const session = generation;
   try {
-    const camera = await navigator.mediaDevices.getUserMedia({audio:false,video:{
-      facingMode:{ideal:'environment'}, width:{ideal:1280}, height:{ideal:720}, frameRate:{ideal:30,max:30}
-    }});
-    if (session !== generation) {
-      camera.getTracks().forEach(track => track.stop());
-      return;
+    if (lensId) {
+      try { localStorage.setItem(lensKey, lensId); } catch {}
     }
-    stream = camera;
-    stream.getVideoTracks()[0].onended = () => {
-      if (session === generation) stop(true, 'cameraBusy');
-    };
-    video.srcObject = camera;
-    video.hidden = false;
-    $('guide').hidden = true;
+    $('switchLens').disabled = $('confirmLens').disabled = true;
     stage('capturing');
     label('stopLabel', supplement ? 'stopMore' : 'stop');
-    await video.play();
-    if (session !== generation) return;
     measuredAt = performance.now();
-    $('reference').hidden = !supplement || !$('referenceImage').hasAttribute('src');
     armed = false;
     begun = true;
     notice(wire.send({type:'begin',offer_id:offerId}) ? 'waiting' : 'disconnect');
@@ -668,7 +841,7 @@ async function start() {
   } catch (error) {
     if (session === generation) stop(false, error.name === 'NotAllowedError' ? 'permissionDenied' : 'cameraBusy');
   }
-}
+};
 
 $('start').onclick = start;
 $('stop').onclick = () => stop(true);
@@ -691,7 +864,7 @@ window.addEventListener('pagehide', () => {
 window.addEventListener('pageshow', e => { if (e.persisted) wire.open(); });
 label('referenceCaption', 'hideRef');
 label('phoneMode', 'live');
-label('startLabel', 'start');
+label('startLabel', 'openCamera');
 label('stopLabel', 'stop');
 guide('pairing', 'waiting', 'connecting');
 localize();
