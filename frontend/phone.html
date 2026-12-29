@@ -33,6 +33,18 @@
 <main id="preview">
   <video id="camera" autoplay playsinline webkit-playsinline muted hidden></video>
   <canvas id="buffer" width="1280" height="720" hidden></canvas>
+  <div id="lensBar">
+    <div role="status" aria-live="polite" aria-atomic="true">
+      <span id="lensCount"></span>
+      <small id="lensName" dir="auto"></small>
+    </div>
+    <button type="button" id="switchLens" aria-controls="camera" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M20 10a8.2 8.2 0 0 0-14.5-3L3 10m0-5v5h5M4 14a8.2 8.2 0 0 0 14.5 3L21 14m0 5v-5h-5"/>
+      </svg>
+      <span data-text="switchLens">切换镜头</span>
+    </button>
+  </div>
   <div id="mapPreview" hidden>
     <canvas id="previewCloud" hidden></canvas>
     <img id="previewRgb" alt="" hidden>
@@ -97,6 +109,7 @@
     <li><strong data-text="finishStep"></strong><span data-text="finishTip"></span></li>
   </ol>
   <p id="notice" role="status" hidden></p>
+  <p id="lensHint" role="status"></p>
   <dl class="numbers">
     <div><dt data-text="sent">已发送</dt><dd id="sent">0</dd></div>
     <div><dt data-text="received">已接收</dt><dd id="accepted">0</dd></div>
@@ -116,8 +129,9 @@
   <p id="captureSaved" hidden></p>
   <button class="primary wide" id="start" disabled>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4"/></svg>
-    <span id="startLabel">开始采集</span>
+    <span id="startLabel">打开相机</span>
   </button>
+  <button type="button" class="primary wide" id="confirmLens" disabled>开始采集</button>
   <button class="stop wide" id="stop" hidden>
     <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3" stroke="none" fill="currentColor"/></svg>
     <span id="stopLabel">结束并重建</span>
