@@ -123,9 +123,9 @@ From **Home**, choose **Use photos or video** to browse folders on the GPU host.
 1. Open [the workbench](http://127.0.0.1:17501/). Put your phone and the desktop client on the same network.
 2. Select **Phone scan → Show QR code**. Scan it with your phone, tap **Open camera**, and allow camera access. Check the local preview. If your browser offers multiple rear cameras, tap **Switch lens** to cycle through them.
 3. Tap **Start capture** to begin sending frames. Lens switching is disabled during capture. On your next visit, the page tries to reuse the lens you chose. Move slowly around the scene and switch from the live **3DGS** preview to **Cloud** to check camera coverage.
-4. Select **Stop and reconstruct** to run an offline pass. Use **Add views** to capture a missed area. Match the reference with the original lens and zoom. If the browser cannot verify them, confirm the match manually. Stop again to refine the combined set.
+4. Select **Stop and reconstruct** to run an offline pass. Tap **Add views** on the same phone to capture a missed area. To change the reference, first choose a camera on the desktop and click **Send current view to phone**. Match the reference with the original lens and zoom. If the browser cannot verify them, confirm the match manually. Stop again to refine the combined set.
 
-*InstantGS updates the live preview. When you stop scanning, InstantPGSR Fast refines the scene by default. Choose Full or InstantGS under **After capture**. ZipDepth is optional.*
+*InstantGS updates the live preview. When you stop scanning, InstantPGSR Fast refines the scene by default. Choose Full or InstantGS under **Offline rebuild**. ZipDepth is optional.*
 
 ### Review and rebuild
 

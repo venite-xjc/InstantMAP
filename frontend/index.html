@@ -194,62 +194,84 @@
   <button class="primary" id="run"><i data-i="play"></i><span data-t="run"></span></button>
  </section>
  <section id="stream" hidden>
-  <div class="row"><h2><i data-i="phone"></i><span data-t="phone"></span></h2><span class="tone" id="mobileState" role="status"></span><button class="clearScene" id="fresh" data-tip="clearScene"><i data-i="clear"></i><span data-t="clearScene"></span></button></div>
-  <details id="connectionInfo" hidden>
-    <summary data-t="connectionInfo"></summary>
-  <div id="deviceSession" class="row" hidden><small id="sessionNote"></small><button class="link" id="unpair" data-t="unpair"></button></div>
-  <div id="phoneEndpoint" class="row phoneEndpoint" hidden>
-   <small id="phoneOrigin" aria-live="polite"></small>
-   <button class="link" id="refreshMobile"><i data-i="refresh"></i><span data-t="refreshMobile"></span></button>
-  </div>
-  </details>
-  <p id="phoneHelp" data-t="phoneHelp"></p>
-  <button id="pair" class="primary"><i data-i="qr"></i><span data-t="pair"></span></button>
-  <button id="finish" class="primary" data-t="finish" hidden></button>
-  <button id="retryOffline" class="primary" aria-describedby="phoneHelp" hidden><i data-i="refresh"></i><span data-t="retryOffline"></span></button>
-  <div id="resume" hidden>
-    <button id="extend" class="primary"><i data-i="plus"></i><span data-t="extend"></span></button>
+  <div id="phoneConnection" class="liveGroup" role="group" aria-labelledby="connectionTitle">
+   <div class="row groupHeading">
+    <h2 id="connectionTitle"><i data-i="phone"></i><span data-t="phone"></span></h2>
+    <span id="linkState" role="status" class="tone"></span>
+    <button class="clearScene" id="fresh" data-tip="clearScene"><i data-i="clear"></i><span data-t="clearScene"></span></button>
+   </div>
+   <div class="connectionBar">
+    <details id="connectionInfo" hidden>
+     <summary data-t="connectionInfo"></summary>
+     <div id="phoneEndpoint" class="row phoneEndpoint" hidden>
+      <small id="phoneOrigin" aria-live="polite"></small>
+      <button class="link" id="refreshMobile"><i data-i="refresh"></i><span data-t="refreshMobile"></span></button>
+     </div>
+     <div id="deviceSession" class="row" hidden><small id="sessionNote"></small><button class="link" id="unpair" data-t="unpair"></button></div>
+    </details>
     <button id="otherDevice" class="link" hidden><i data-i="qr"></i><span data-t="otherDevice"></span></button>
-    <div class="field" id="versions"><label for="version" data-t="version"></label><select id="version"></select></div>
-  </div>
-  <div id="weak" hidden>
-    <div class="row"><strong id="guideTitle" role="status"></strong><span id="guideCounts"></span></div>
-    <div id="guideViews" role="group" aria-labelledby="guideTitle"></div>
-    <div id="guideText"></div>
-    <small id="guideNote"></small>
-  </div>
-  <div id="refitSettings" hidden>
-   <div class="row">
-    <label for="refitTrainer" data-t="refitTrainer"></label>
-    <select id="refitTrainer" aria-describedby="refitHint">
-     <option value="instantgs">InstantGS</option>
-     <option value="fast" data-t="refitFast"></option>
-     <option value="full" data-t="refitFull"></option>
-    </select>
    </div>
-   <div class="row lossWeight" id="refitDistortionField" hidden>
-    <label for="refitDistortion" data-t="distortionWeight" data-tip="distortionHint"></label>
-    <input id="refitDistortion" type="number" min="0" max="10" step="any" inputmode="decimal" placeholder="0.4">
-   </div>
-   <div class="row" id="refitZipSettings" hidden>
-    <div class="checks"><label data-tip="zipdepthHint"><input type="checkbox" id="refitZip" aria-controls="refitZipField"><span data-t="zipdepth"></span></label></div>
-    <label id="refitZipField" hidden><span data-t="zipdepthWeight"></span><input type="number" id="refitWeight" min="0.1" max="10" step="0.1" value="0.5" inputmode="decimal" placeholder="0.5"></label>
-   </div>
-   <small id="refitHint" role="status"></small>
-   <div class="actions"><button id="rerun" data-t="rerun" hidden></button></div>
-  </div>
-  <small id="viewScores" hidden></small>
-  <div id="connectionHelp" hidden>
+   <p id="captureHelp" hidden></p>
+   <button id="pair" class="primary"><i data-i="qr"></i><span data-t="pair"></span></button>
+   <button id="finish" class="primary" data-t="finish" hidden></button>
+   <div id="connectionHelp" hidden>
     <h3 data-t="shootingTips"></h3>
     <p><i data-i="scanPhone"></i><span data-t="startTip"></span></p>
     <p><i data-i="photos"></i><span data-t="moveTip"></span></p>
     <p><i data-i="cube"></i><span data-t="finishTip"></span></p>
+   </div>
+  </div>
+  <div id="pickupPanel" class="liveGroup" role="group" aria-labelledby="pickupTitle" hidden>
+   <div class="row groupHeading">
+    <h2 id="pickupTitle"><i data-i="photo"></i><span data-t="pickupTitle"></span></h2>
+    <small id="referenceStatus" hidden></small>
+   </div>
+   <div id="resume" hidden>
+    <p id="pickupHelp"></p>
+    <button id="extend" class="secondary" hidden><i data-i="send"></i><span data-t="sendRef"></span><b id="referenceIndex"></b></button>
+   </div>
+   <div id="weak" hidden>
+    <div class="row"><strong id="guideTitle" role="status"></strong><span id="guideCounts"></span></div>
+    <div id="guideViews" role="group" aria-labelledby="guideTitle"></div>
+    <div id="guideText"><span id="guideHint"></span><small id="guideDetails"></small></div>
+    <small id="guideNote"></small>
+   </div>
+  </div>
+  <div id="offlinePanel" class="liveGroup" role="group" aria-labelledby="refitTitle">
+   <div class="row groupHeading">
+    <h2 id="refitTitle"><i data-i="sliders"></i><span data-t="refitTitle"></span></h2>
+    <span class="tone" id="mobileState" role="status" hidden></span>
+   </div>
+   <p id="phoneHelp" role="status" hidden></p>
+   <div id="refitSettings" hidden>
+    <div class="row">
+     <label for="refitTrainer" data-t="refitTrainer"></label>
+     <select id="refitTrainer" aria-describedby="refitHint">
+      <option value="instantgs">InstantGS</option>
+      <option value="fast" data-t="refitFast"></option>
+      <option value="full" data-t="refitFull"></option>
+     </select>
+    </div>
+    <div class="row lossWeight" id="refitDistortionField" hidden>
+     <label for="refitDistortion" data-t="distortionWeight" data-tip="distortionHint"></label>
+     <input id="refitDistortion" type="number" min="0" max="10" step="any" inputmode="decimal" placeholder="0.4">
+    </div>
+    <div class="row" id="refitZipSettings" hidden>
+     <div class="checks"><label data-tip="zipdepthHint"><input type="checkbox" id="refitZip" aria-controls="refitZipField"><span data-t="zipdepth"></span></label></div>
+     <label id="refitZipField" hidden><span data-t="zipdepthWeight"></span><input type="number" id="refitWeight" min="0.1" max="10" step="0.1" value="0.5" inputmode="decimal" placeholder="0.5"></label>
+    </div>
+    <small id="refitHint" role="status"></small>
+   </div>
+   <button id="rerun" class="primary" hidden><i data-i="refresh"></i><span data-t="rerun"></span></button>
+   <button id="retryOffline" class="primary" aria-describedby="phoneHelp" hidden><i data-i="refresh"></i><span data-t="retryOffline"></span></button>
   </div>
  </section>
  <section class="metrics" id="metrics" hidden>
    <div class="readouts">
    <div class="row"><h2><i data-i="pulse"></i><span data-t="summary"></span></h2><span class="tone" id="state"></span></div>
+   <div id="versions" class="row" hidden><label for="version" data-t="version"></label><select id="version"></select></div>
    <small id="modelNote"></small>
+   <small id="viewScores" hidden></small>
    <div id="activity" hidden role="status"><div class="row"><span id="stage"></span><span id="elapsed"></span></div><progress id="progress" max="1"></progress></div>
    <div class="stats">
     <div><label><i data-i="photo"></i><span data-t="registered"></span></label><strong id="registered"></strong></div>

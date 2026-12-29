@@ -57,7 +57,7 @@ const strings = {
   finishStep: ['结束并重建', 'Finish & rebuild'],
   finishTip: ['电脑自动重建，之后还可补拍。', 'Review on your computer.'],
   live: ['实时采集', 'Live capture'],
-  resume: ['补拍 · 相机 {0}', 'Add views · Camera {0}'],
+  resume: ['补拍 · 原图 #{0}', 'Add views · Source #{0}'],
   streaming: ['正在发送', 'Streaming'],
   sent: ['已发送', 'Sent'],
   received: ['已接收', 'Received'],
@@ -67,6 +67,7 @@ const strings = {
   privacy: ['720p 原图、时间戳和优化日志保存在服务器。', 'The server saves 720p images, timestamps and optimization logs.'],
   saved: ['服务器已保存 {0} 张照片', 'Saved on server · {0}'],
   openCamera: ['打开相机', 'Open camera'],
+  openPickup: ['补拍', 'Add views'],
   start: ['开始采集', 'Start capture'],
   switchLens: ['切换镜头', 'Switch lens'],
   lensCount: ['镜头 {0}/{1}', 'Lens {0}/{1}'],
@@ -115,7 +116,7 @@ const strings = {
   matches: ['参考内点 {0}', '{0} reference inliers'],
   camera: ['正在开启摄像头', 'Opening camera'],
   permission: ['请允许此页面访问后置摄像头。', 'Allow access to the rear camera.'],
-  permissionDenied: ['请在浏览器的网站设置中允许相机访问，再点「打开相机」。', 'Allow camera access in the browser’s site settings, then tap Open camera.'],
+  permissionDenied: ['请在浏览器的网站设置中允许相机访问，然后重试。', 'Allow camera access in the browser’s site settings and try again.'],
   cameraBusy: ['请关闭占用摄像头的应用，然后重试。', 'Close other apps using the camera and try again.'],
   waiting: ['正在连接重建服务…', 'Connecting to the reconstruction service…'],
   paused: ['采集已暂停', 'Capture paused'],
@@ -407,6 +408,7 @@ function connection(state, info={}) {
     if (!mode && !active) sceneLens = undefined;
     setupSteps(mode);
     label('phoneMode', mode ? 'resume' : 'live', info.reference_frame ?? '—');
+    label('startLabel', mode ? 'openPickup' : 'openCamera');
     label('confirmLens', mode ? 'startMore' : 'start');
     label('stopLabel', active && !begun ? 'cancel' : mode ? 'stopMore' : 'stop');
     if (mode && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(info.reference_jpeg || '')) {

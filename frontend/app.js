@@ -78,13 +78,19 @@ home:['首页','Home'],quickHelp:['入门指南','Quick guide'],
  guideFolder:['在运行服务的电脑上找到素材。选中包含照片的文件夹，或直接打开视频文件。','Find your files on the computer running the service. Select a folder containing photos or open a video file.'],
  guideMode:['只看相机与点云，选「仅 SfM」。想从新视角浏览，保留「SfM + 3DGS」。点击「开始重建」。','Choose SfM only for poses and points, or keep SfM + 3DGS for new views. Click Reconstruct.'],
  guideResult:['拖动旋转，滚轮缩放，双击设置中心。用时间轴切换相机，点击「保存结果」选择目录。','Drag to rotate, scroll to zoom and double-click to set the pivot. Scrub the timeline to visit a camera, then save your result.'],
- guideFinish:['停止采集后自动优化。选择需要改善的相机视角，发送参考图或扫码补拍，再次停拍即可更新模型。','Stopping capture starts refinement. To improve a view, select its camera and send the reference or scan to add views. Stop again to update the model.'],
+ guideFinish:['停拍后自动离线重建。在原手机上点击「补拍」即可继续。需要参考图时，先在时间轴或补拍建议中选中相机，点击「发送当前帧到手机作参考」。再次停拍即可更新模型。','Stop to rebuild offline. Tap Add views on the same phone to continue. For a reference, select a camera on the timeline or in Suggested views, then click Send current view to phone. Stop again to update the model.'],
  introActions:['查看相机操作','Camera controls'],showQR:['显示连接二维码','Show QR code'],
- connectionInfo:['手机连接详情','Phone connection'],
+ connectionInfo:['连接详情','Connection details'],
+ phoneOnline:['已连接','Connected'],phoneSaved:['已配对','Paired'],phoneIdle:['未连接','Not connected'],
+ pickupTitle:['补拍','Add views'],refitTitle:['停拍后离线重建','Offline rebuild'],
+ referenceStatus:['手机参考','Phone reference'],pairPickup:['扫码连接手机','Scan to pair'],
+ connectFirst:['先在上方扫码连接手机，再从参考视角附近开始补拍。','Pair your phone above, then start near the reference view.'],
+ changeDeviceTip:['重新扫码将替换当前手机的配对','Pairing another phone replaces the current pairing'],
+ referenceTip:['从时间轴或补拍建议中选择相机，发送该帧原图供手机取景。','Pick a camera on the timeline or in Suggested views to send its original photo to the phone.'],
  shootingTips:['拍摄提示','Capture tips'],
  startTip:['横握手机，从有纹理的区域开始。','Hold your phone sideways and start near visible detail.'],
  moveTip:['沿目标缓慢侧移，相邻画面至少重叠一半。','Move sideways slowly. Keep at least half of each view in the next one.'],
- finishTip:['手机会显示 3DGS 小窗。停拍后自动优化，仍可补拍。','A 3DGS preview opens as you scan. Stop to refine, then add more views if needed.'],
+ finishTip:['手机可预览 3DGS，停拍后还可补拍。','A 3DGS preview opens as you scan. Stop to refine, then add more views if needed.'],
  phaseBusy:['正在处理所选素材，完成后将自动显示结果。','Your scene will open when processing finishes.'],
  missingFiles:['此目录没有可用图片。打开下一级目录或选择视频。','No supported photos here. Open a subfolder or choose a video.'],
 
@@ -107,12 +113,13 @@ home:['首页','Home'],quickHelp:['入门指南','Quick guide'],
  guideExcluded:['已排除','Excluded'],guideWeak:['低质量','Weak'],guidePending:['待定位','Pending'],
  guideSource:['原图','Source'],guideArea:['补拍区域','Rescan area'],
  warnReplace:['本页替换未保存结果前提醒','Warn before replacing unsaved results in this tab'],
- rerunHint:['将使用全部原图重建，保留上一版供对比。','Rebuild with all photos. The previous model stays available for comparison.'],
+ rerunHint:['重建后保留上一版，可在下方切换对比。','Compare this model with the previous version below.'],
  rerunStarted:['正在重建当前场景，可继续查看已有模型。','Rebuilding this scene. You can keep exploring the current model.'],
  rerunFailed:['重建失败，已保留原有模型。','Rebuild failed. Your previous model is still available.'],
  renderChannels:['渲染通道','Render channel'],
+ depthTip:['深度 · 当前画面统一归一化，近处暖、远处冷','Depth · Colors adapt to the current view. Warm is near and cool is far.'],
  channelDepth:['深度','Depth'],channelNormal:['法线','Normals'],
- refitTrainer:['停拍后重建','After capture'],
+ refitTrainer:['训练器','Trainer'],
  refitFast:['InstantPGSR · 快速','InstantPGSR · Fast'],
  refitFull:['InstantPGSR · 全量','InstantPGSR · Full'],
  refitHint:['实时预览使用 InstantGS，停拍后按此设置优化。','InstantGS runs the live preview. This choice applies when you stop.'],
@@ -190,8 +197,8 @@ home:['首页','Home'],quickHelp:['入门指南','Quick guide'],
  discardPreview:['清空离线视图和输入设置。当前预览尚未保存，确认后将无法恢复。','Clear inputs and the offline view. This unsaved preview will be lost.'],
  discardRunning:['停止当前任务并清空离线视图。已保存的文件会保留。','Stop this task and clear the offline viewer. Saved files will be kept.'],
  paired:['手机已连接','Phone connected'],sleeping:['配对保留中 · 请回到原手机页面','Paired · return to your phone tab'],
- reuseHelp:['手机上可直接开始补拍。默认参考最后一个已注册视角，也可选择相机发送参考图。','Tap Add views on your phone. The last registered view is suggested. Choose a different camera to update the reference.'],
- sendRef:['发送所选参考图','Send selected view'],sentRef:['已更新手机参考图','Phone reference updated'],otherDevice:['换手机扫码补拍','Pair another phone'],
+ reuseHelp:['在手机上点击补拍按键即可进行补拍。','Tap Add views on your phone to continue scanning.'],
+ sendRef:['发送当前帧到手机作参考','Send current view to phone'],sentRef:['已更新手机参考图','Phone reference updated'],otherDevice:['换手机','Switch phone'],
  unpair:['解除配对','Unpair'],vram:['可用 / 总显存','Free / total VRAM'],
  lowMemory:['当前显存不足以载入全部照片。','There is not enough free GPU memory to load all the photos.'],
  noMemory:['本轮无法直接重试。请检查已保存的原图，释放显存后从离线重建打开。','This scan cannot be retried here. Check the saved photos, free GPU memory, then open them in Offline.'],
@@ -206,11 +213,11 @@ home:['首页','Home'],quickHelp:['入门指南','Quick guide'],
  retryBatch:['重试重建','Retry reconstruction'],
  freeGPU:['请等待其他 GPU 任务结束，或关闭暂时不用的 GPU 应用，释放显存后再试。','Wait for other GPU tasks to finish or close unused GPU apps, then retry.'],
  checkLogs:['请查看服务端日志。','Check the server logs for details.'],
- latestOnly:['请切回最新离线版继续补拍。','Switch to the latest offline model to add views.'],
+ latestOnly:['在下方「查看版本」中切回最新离线版即可补拍。','Select the latest offline model under View model below to add views.'],
  imageLimit:['本场景已达采集上限，请保存模型后新建采集。','This scene reached the capture limit. Save the model and start a new scene.'],
  offline:['离线重建','Offline'], live:['手机扫描','Phone scan'], sparse:['SfM 点云','SfM cloud'], cams:['显示相机与轨迹','Show camera path'],grid:['地面网格','Ground grid'],center:['重置视角','Reset view'],full:['切换全屏','Toggle full screen'],in:['放大','Zoom in'],out:['缩小','Zoom out'],camera:['相机','Camera'],play:['播放 / 暂停','Play / pause'],back:['上一帧','Previous'],next:['下一帧','Next'],follow:['跟随最新相机','Follow latest'],hints:['双击设中心 · 拖动旋转 · R 复位','Double-click to focus · Drag to rotate · R to reset'],
- newJob:['重建设置','Reconstruction'], results:['历史结果','History'],input:['输入目录或视频','Image folder or video'],browse:['选择目录或输入服务端路径','Browse or enter a server path'],only:['仅 SfM','SfM only'],video:['视频序列优化','Sequential'],autoSave:['完成后自动保存','Save automatically'],width:['限宽 (0 原图)','Width (0 full)'],run:['开始重建','Reconstruct'],phone:['手机采集','Phone camera'],phoneHelp:['用同一局域网内的手机扫码。结束采集后会自动用全部照片进行离线重建。','Scan on the same network. Stopping capture starts an offline pass on all images.'],
- pair:['连接手机','Pair phone'],finish:['停止采集并离线重建','Stop and reconstruct'],extend:['补拍新视角','Add views'],rerun:['重新离线重建','Rebuild offline'],fresh:['新建采集','New capture'],version:['查看版本','View model'],summary:['重建数据','Scene metrics'],registered:['已注册 / 输入','Registered'],points:['稀疏点','Sparse points'],gaussians:['高斯数量','Gaussians'],detail:['SfM 阶段明细','SfM breakdown'],save:['保存结果','Save results'],close:['关闭','Close'],saved:['已保存','Saved'],saveAs:['另存为','Save as'],name:['结果目录名','Result folder name'],server:['服务端文件','Server files'],choose:['选择当前目录','Use this folder'],roots:['可用位置','Available locations'],noResults:['暂无已保存的结果','No saved models'],noItems:['当前目录没有子目录或视频','No subfolders or videos'],images:['张图片','images'],cancel:['取消任务','Cancel job'],running:['重建中','Reconstructing'],saving:['保存中','Saving'],failed:['失败','Failed'],cancelled:['已取消','Cancelled'],ready:['已完成','Complete'],idle:['待机','Idle'],stream:['初始实时版','Original stream'],previous:['上轮离线版','Previous offline'],pickup:['补拍实时版','Live additions'],final:['最新离线版','Latest offline'],round:['轮次','Round'],training:['全量离线重建中','Rebuilding all views'],capturing:['采集中','Capturing'],waiting:['等待相机','Waiting for camera'],loading:['正在载入','Loading'],weak:['建议补拍','Check views'],init:['正在初始化','Initializing'],error:['重建失败','Reconstruction failed'],lost:['正在重新连接','Reconnecting'],noPhone:['未启用手机服务','Phone service disabled'],total:['计算耗时','Compute time'],wall:['处理总耗时','Processing time'],perFrame:['最近一帧','Latest frame'],reproj:['重投影误差','Reproj. error'],rate:['注册率','Registration rate'],prep:['读取与导出','I/O / export'],decode:['读取图像','Read images'],gs:['训练 3DGS','Train 3DGS'],sfm:['求解相机','Solve cameras'],export:['导出模型','Export model'],done:['完成','Done'],pose:['位姿与准备','Pose / prep'],frontend:['读图、特征与匹配','Images and matching'],verify:['几何验证','Verification'],calibration:['标定','Calibration'],relative:['相对位姿','Relative poses'],rotation:['旋转平均','Rotation averaging'],position:['全局定位','Positioning'],ba:['光束法平差','Bundle adjustment'],triangulate:['三角化','Triangulation'],handoff:['数据传递','Handoff'],retry:['重新求解','Retry'],badName:['请使用新的目录名','Choose a new folder name'],failedConn:['服务连接已断开，请刷新页面','Connection lost. Refresh this page.'],empty:['选择输入，开始重建','Choose an input to begin'],emptyHint:['可打开已经保存的场景','You can also open a saved result'],scan:['使用手机浏览器扫描二维码，5 分钟内有效。首次使用请允许相机权限。','Scan within five minutes. Allow camera access in your phone browser.'],hintAdd:['先选中参考相机，再扫码补拍。请从相似视角开始，逐渐移向新区域。','Select a reference camera and pair again. Start near that view and move into new areas.'],hintLive:['正在接收照片并更新模型。停止后会自动进行离线重建。','Updating the scene as photos arrive. Stop to rebuild offline.'],hintBusy:['离线求解中，可继续浏览已有模型。','Rebuilding offline. You can still explore the current model.'],hintStream:['扫码连接手机，实时预览场景','Pair your phone to preview the scene'],inactive:['尚未连接','Not connected'],noGPU:['显卡正在工作，请等待当前重建完成','GPU busy. Wait for reconstruction to finish.'],more:['补拍','Added'],ms:['毫秒','ms'],filename:['请先选择图片目录或视频文件','Choose an image folder or video'],unknown:['请求失败，请重试','Request failed. Try again.'],unsaved:['临时结果，打开其他场景前请先保存','Temporary result. Save it before opening another scene.'],cancelHint:['取消将停止当前任务','Cancel stops the current job'],failure:['请检查输入图像的重叠和清晰度','Check image overlap and sharpness'],offlineFailed:['离线重建未完成','Offline pass failed'],exportNote:['将 COLMAP 和高斯 PLY 保存到服务端','Save COLMAP and Gaussian PLY on the server'],newWarn:['当前预览尚未保存，继续将替换此预览。','Your preview is unsaved. Continue and replace it?'],ref:['参考相机','Reference'],frame:['帧','Frame'],count:['已接收','Received'],matching:['按拍摄顺序匹配相邻帧与跨帧图像','Use sequential matching for ordered images'],quality:['训练视图','Training views']
+ newJob:['重建设置','Reconstruction'], results:['历史结果','History'],input:['输入目录或视频','Image folder or video'],browse:['选择目录或输入服务端路径','Browse or enter a server path'],only:['仅 SfM','SfM only'],video:['视频序列优化','Sequential'],autoSave:['完成后自动保存','Save automatically'],width:['限宽 (0 原图)','Width (0 full)'],run:['开始重建','Reconstruct'],phone:['手机连接','Phone'],phoneHelp:['用同一局域网内的手机扫码。结束采集后会自动用全部照片进行离线重建。','Scan on the same network. Stopping capture starts an offline pass on all images.'],
+ pair:['连接手机','Pair phone'],finish:['停止采集并离线重建','Stop and reconstruct'],extend:['补拍新视角','Add views'],rerun:['重新离线重建','Rebuild offline'],fresh:['新建采集','New capture'],version:['查看版本','View model'],summary:['重建数据','Scene metrics'],registered:['已注册 / 输入','Registered'],points:['稀疏点','Sparse points'],gaussians:['高斯数量','Gaussians'],detail:['SfM 阶段明细','SfM breakdown'],save:['保存结果','Save results'],close:['关闭','Close'],saved:['已保存','Saved'],saveAs:['另存为','Save as'],name:['结果目录名','Result folder name'],server:['服务端文件','Server files'],choose:['选择当前目录','Use this folder'],roots:['可用位置','Available locations'],noResults:['暂无已保存的结果','No saved models'],noItems:['当前目录没有子目录或视频','No subfolders or videos'],images:['张图片','images'],cancel:['取消任务','Cancel job'],running:['重建中','Reconstructing'],saving:['保存中','Saving'],failed:['失败','Failed'],cancelled:['已取消','Cancelled'],ready:['已完成','Complete'],idle:['待机','Idle'],stream:['初始实时版','Original stream'],previous:['上轮离线版','Previous offline'],pickup:['补拍实时版','Live additions'],final:['最新离线版','Latest offline'],round:['轮次','Round'],training:['全量离线重建中','Rebuilding all views'],capturing:['采集中','Capturing'],waiting:['等待相机','Waiting for camera'],loading:['正在载入','Loading'],weak:['建议补拍','Check views'],init:['正在初始化','Initializing'],error:['重建失败','Reconstruction failed'],lost:['正在重新连接','Reconnecting'],noPhone:['未启用手机服务','Phone service disabled'],total:['计算耗时','Compute time'],wall:['处理总耗时','Processing time'],perFrame:['最近一帧','Latest frame'],reproj:['重投影误差','Reproj. error'],rate:['注册率','Registration rate'],prep:['读取与导出','I/O / export'],decode:['读取图像','Read images'],gs:['训练 3DGS','Train 3DGS'],sfm:['求解相机','Solve cameras'],export:['导出模型','Export model'],done:['完成','Done'],pose:['位姿与准备','Pose / prep'],frontend:['读图、特征与匹配','Images and matching'],verify:['几何验证','Verification'],calibration:['标定','Calibration'],relative:['相对位姿','Relative poses'],rotation:['旋转平均','Rotation averaging'],position:['全局定位','Positioning'],ba:['光束法平差','Bundle adjustment'],triangulate:['三角化','Triangulation'],handoff:['数据传递','Handoff'],retry:['重新求解','Retry'],badName:['请使用新的目录名','Choose a new folder name'],failedConn:['服务连接已断开，请刷新页面','Connection lost. Refresh this page.'],empty:['选择输入，开始重建','Choose an input to begin'],emptyHint:['可打开已经保存的场景','You can also open a saved result'],scan:['使用手机浏览器扫描二维码，5 分钟内有效。首次使用请允许相机权限。','Scan within five minutes. Allow camera access in your phone browser.'],hintAdd:['从参考图附近开始，慢慢移向新区域。','Start near the reference view and move slowly into the new area.'],hintLive:['正在接收照片并更新模型。停止后会自动进行离线重建。','Updating the scene as photos arrive. Stop to rebuild offline.'],hintBusy:['离线求解中，可继续浏览已有模型。','Rebuilding offline. You can still explore the current model.'],hintStream:['扫码连接手机，实时预览场景','Pair your phone to preview the scene'],inactive:['尚未连接','Not connected'],noGPU:['显卡正在工作，请等待当前重建完成','GPU busy. Wait for reconstruction to finish.'],more:['补拍','Added'],ms:['毫秒','ms'],filename:['请先选择图片目录或视频文件','Choose an image folder or video'],unknown:['请求失败，请重试','Request failed. Try again.'],unsaved:['临时结果，打开其他场景前请先保存','Temporary result. Save it before opening another scene.'],cancelHint:['取消将停止当前任务','Cancel stops the current job'],failure:['请检查输入图像的重叠和清晰度','Check image overlap and sharpness'],offlineFailed:['离线重建未完成','Offline pass failed'],exportNote:['将 COLMAP 和高斯 PLY 保存到服务端','Save COLMAP and Gaussian PLY on the server'],newWarn:['当前预览尚未保存，继续将替换此预览。','Your preview is unsaved. Continue and replace it?'],ref:['参考相机','Reference'],frame:['帧','Frame'],count:['已接收','Received'],matching:['按拍摄顺序匹配相邻帧与跨帧图像','Use sequential matching for ordered images'],quality:['训练视图','Training views']
 };
 // Private browsing can disallow storage. Preferences still work for the current tab.
 function preference(key){
@@ -246,6 +253,7 @@ const art={
  timer:'M20 14a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 14l3-3M10 2h4M12 2v3M18 8l2-2',
  mouse:'M5 9a7 7 0 0 1 14 0v6a7 7 0 0 1-14 0ZM12 6v4',
  gpu:'M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3',
+ send:'M21 3 3 10l8 3 3 8 7-18ZM11 13 21 3',
  phone:'M8 2h8q3 0 3 3v14q0 3-3 3H8q-3 0-3-3V5q0-3 3-3M10 18h4',
  dots:'M5 12h.01M12 12h.01M19 12h.01',
  sliders:'M4 7h3m4 0h9M4 17h9m4 0h3M7 5h4v4H7zM13 15h4v4h-4z',
@@ -276,6 +284,7 @@ function localize(){
   $('video').parentNode.title=tr('matching');
   one('#lang span').textContent=lang?'中文':'EN';
   $('viewport').setAttribute('aria-label',tr('navView'));
+  $('channelDepth').title=tr('depthTip');
   $('frame').setAttribute('aria-label',tr('camera'));
 }
 localize();
@@ -574,6 +583,7 @@ function timeline(){
   $('index').style.setProperty('--places',String(ids.length).length+'ch');
   $('index').replaceChildren(tag('b',ids.length?i+1:'–'),document.createTextNode(' / '+(ids.length||'–')));
   $('frame').setAttribute('aria-valuetext',$('index').textContent);
+  if(online)text('referenceIndex',ids.length?'#'+(i+1):'');
   $('index').title=ids.length?tr('frame')+' '+frame:'';
   for(const b of ['frame','play','back','next'])$(b).disabled=ids.length<2;
   show('follow',online&&streaming());active('follow',keepLatest);
@@ -1139,87 +1149,118 @@ function updateGuidance(){
   for(const [i,item] of refs.entries()){
     const b=list.children[i]||list.appendChild(tag('button'));
     const label=tr('camera')+' '+(positions[i]+1);
-    if(b.textContent!==label)b.textContent=label;
-    b.title=advice(item);
+    const short=refs.length>2?'#'+(positions[i]+1):label;
+    if(b.textContent!==short)b.textContent=short;
+    b.setAttribute('aria-label',label);
+    b.title=label+' · '+advice(item);
     b.onclick=()=>inspectView(item);
     b.setAttribute('aria-pressed',String(item===current));
   }
   const focus=current||items[0];
-  text('guideText',focus?advice(focus):tr(failed?'guideFailed':lost?'guideLost':filled?'guideFilled':g?.rejected?'guideGap':'guideCoverage'));
+  const message=focus?advice(focus):tr(failed?'guideFailed':lost?'guideLost':filled?'guideFilled':g?.rejected?'guideGap':'guideCoverage');
+  const [hint,details]=message.split('\n').reverse();
+  text('guideHint',hint);
+  text('guideDetails',details||'');
   text('guideNote',g?.rejected?tr('guideRejected'):'');
 }
-function streamPanel(){
-  const done=live.offline_state==='ready', busy=occupied(), retry=retryAvailable();
-  const status=liveState();
-  const showState=mobile||retry||memoryFailure()||building();
-  text('mobileState',tr(showState?status:'noPhone'));
-  $('mobileState').dataset.state=showState?status:'inactive';
+function renderConnection({done,busy,retry,eligible}){
+  const paired=live.phone_connected||live.phone_reusable||live.phone_paired;
+  const connect=!retry&&!busy&&!done&&!live.ready&&!live.phone_connected&&live.state==='stopped';
+  // Pairing and reconstruction are independent. A completed model may have no phone.
+  const link=!mobile?'noPhone':live.phone_connected?'phoneOnline':paired?'phoneSaved':'phoneIdle';
+  text('linkState',tr(link));
+  $('linkState').dataset.state=live.phone_connected?'paired':paired?'waiting':'inactive';
   show('phoneEndpoint',!!live.mobile||!!live.mobile_managed);
   text('phoneOrigin',live.mobile||'');
   show('refreshMobile',!!live.mobile_managed);
-  let help=tr(building()?'hintBusy':streaming()?'hintLive':done?'hintAdd':'phoneHelp');
-  if(!busy&&done){
-    if(live.variant!=='offline')help=tr('latestOnly');
-    else if(!live.can_resume)help=tr('imageLimit');
-    else if(live.phone_reusable)help=tr('reuseHelp');
-  }
-  if(live.state==='stopped'&&live.phone_connected)help=tr('startOver');
-  const paired=live.phone_connected||live.phone_reusable||live.phone_paired;
-  const connect=!retry&&!busy&&!done&&!live.ready&&!live.phone_connected&&live.state==='stopped';
-  const info=$('connectionInfo');
   show('connectionInfo',paired||!!live.mobile||!!live.mobile_managed);
-  const section=connect?'setup':busy?'busy':'session';
-  if(info.dataset.state!==section){
-    info.dataset.state=section;
-    info.open=connect||(!done&&!!paired&&!busy);
-  }
   show('deviceSession',paired);show('unpair',!busy);
+  text('sessionNote',tr(live.phone_connected?'paired':'sleeping'));
   show('fresh',busy||!!live.ready||!!live.received||live.state==='error');
-  show('phoneHelp',!connect||!!live.received);
   show('connectionHelp',connect&&mobile);
-  // A failed offline pass can leave a usable live preview. Keep pairing reachable.
+  let prompt='';
+  if(!mobile)prompt=tr('phoneDisabled');
+  else if(streaming())prompt=tr('hintLive');
+  else if(!busy&&!retry){
+    if(paired&&!live.phone_connected)prompt=tr('sleeping');
+    else if(!done&&live.state==='stopped'&&live.phone_connected)prompt=tr('startOver');
+    else if(!done&&(!connect||live.received))prompt=tr('phoneHelp');
+  }
+  text('captureHelp',prompt);show('captureHelp',!!prompt);
+  // Keep the initial QR action in the empty viewer. Later pairing stays in the connection group.
   const pair=$('pair'),anchor=$(connect?'steps':'finish');
   if(pair.nextElementSibling!==anchor)anchor.before(pair);
   one('#pair span').textContent=tr(connect?'showQR':'pair');
-  text('sessionNote',tr(live.phone_connected?'paired':'sleeping')+
-      (live.phone_reference!=null&&!busy?' · #'+live.phone_reference:''));
-  show('otherDevice',done&&!busy&&!retry&&live.can_resume&&live.phone_reusable);
-  one('#extend span').textContent=tr(live.phone_reusable?'sendRef':'extend');
-  if(live.quality_warning&&done&&!busy&&live.variant==='offline')help+=' '+(lang?'Earlier views lost quality in this round. Compare the previous offline model.':live.quality_warning);
-  if(live.resume_state==='failed')help=lang?tr('rerunFailed'):live.resume_message;
-  if(!busy&&done&&live.variant==='offline'){
-    if(live.quality_pending)help=tr('backgroundScan')+' '+help;
-    else if(live.quality_failed)help+=' '+tr('scanFailed');
+  show('pair',!retry&&!busy&&!done&&(!live.phone_connected||['failed','skipped'].includes(live.offline_state)||live.state==='error'));
+  pair.disabled=!mobile||!phone.connected||modeBusy(job);
+  show('finish',streaming());
+  $('fresh').disabled=!phone.connected||!Number.isInteger(live.run_id)||rerunPending;
+  show('otherDevice',eligible||(connect&&mobile&&!paired)||(!busy&&!done&&!retry&&live.phone_connected&&!live.received));
+  one('#otherDevice span').textContent=tr(paired?'otherDevice':'pairPickup');
+  $('otherDevice').title=tr(paired?'changeDeviceTip':'pairPickup');
+  $('otherDevice').disabled=pair.disabled||rerunPending||(done&&!ids.length);
+}
+
+function renderPickup({pickup,latest,eligible}){
+  updateGuidance();
+  show('pickupPanel',pickup||!$('weak').hidden);
+  show('resume',pickup);
+  show('extend',eligible);
+  if(!pickup){show('referenceStatus',false);return}
+  const instruction=!latest?'latestOnly':!live.can_resume?'imageLimit':live.phone_reusable?'reuseHelp':'connectFirst';
+  text('pickupHelp',tr(instruction));
+  const currentRef=ids.indexOf(live.phone_reference);
+  show('referenceStatus',eligible&&live.phone_connected&&currentRef>=0);
+  text('referenceStatus',tr('referenceStatus')+' · #'+(currentRef+1));
+  $('extend').disabled=!live.phone_reusable||!mobile||!phone.connected||!ids.length||modeBusy(job)||rerunPending;
+  $('extend').title=tr(live.phone_reusable?'referenceTip':'connectFirst');
+}
+
+function renderOfflinePanel({done,pickup,latest,retry}){
+  const status=liveState();
+  text('mobileState',tr(status));
+  $('mobileState').dataset.state=status;
+  show('mobileState',!streaming()&&(done||building()||retry||memoryFailure()||['sfmFailed','offlineFailed','error'].includes(status)));
+  let help=[];
+  if(building())help.push(tr('hintBusy')+(Number.isFinite(live.rebuild_elapsed_s)?' · '+secs(live.rebuild_elapsed_s):''));
+  if(pickup&&latest){
+    if(live.quality_pending)help.push(tr('backgroundScan'));
+    if(live.quality_failed)help.push(tr('scanFailed'));
+    if(live.quality_warning)help.push(lang?'Earlier views lost quality in this round. Compare the previous offline model.':live.quality_warning);
   }
-  if(building()&&Number.isFinite(live.rebuild_elapsed_s))help+=' · '+secs(live.rebuild_elapsed_s);
+  if(live.resume_state==='failed')help=[lang?tr('rerunFailed'):live.resume_message||tr('rerunFailed')];
   if(memoryFailure()){
     const hint=live.retry_reload?'retryLoadHint':live.resume_memory_error?'retryMore':'retryPhotos';
-    help=tr(retry?hint:'noMemory');
+    help=[tr(retry?hint:'noMemory')];
   }
-  text('phoneHelp',help);
+  text('phoneHelp',help.join(' '));show('phoneHelp',!!help.length);
   renderRefit();
-  show('pair',!retry&&!busy&&!done&&(!live.phone_connected||live.offline_state==='failed'||live.offline_state==='skipped'||live.state==='error'));$('pair').disabled=!mobile||!phone.connected||modeBusy(job);
   show('retryOffline',retry);
   const count=live.retry_inputs;
   one('#retryOffline span').textContent=tr(live.retry_reload?'retryLoad':'retryOffline')+(count>0?' · '+num(count)+(lang?' photos':' 张'):'');
   $('retryOffline').disabled=!phone.connected||modeBusy(job)||rerunPending||!!refitPending||!live.phone_refit||
     (live.phone_refit.backend==='instantpgsr'&&!canRefit());
-  show('finish',streaming());show('resume',done);
-  show('extend',!busy&&!retry);
-  show('rerun',done&&!busy&&!retry);
-  $('extend').disabled=!mobile||!live.can_resume||!ids.length||modeBusy(job)||rerunPending;
-  $('otherDevice').disabled=$('extend').disabled;
-  $('fresh').disabled=!phone.connected||!Number.isInteger(live.run_id)||rerunPending;
+  show('rerun',pickup);
+  show('offlinePanel',!!live.phone_refit||pickup||retry||!$('mobileState').hidden||!!help.length);
   $('rerun').disabled=!live.can_rerun||!phone.connected||modeBusy(job)||rerunPending||!!refitPending;
-  let entries=[['offline','final']];
+}
+
+function streamPanel(){
+  const done=live.offline_state==='ready', busy=occupied(), retry=retryAvailable();
+  const pickup=done&&!busy&&!retry, latest=live.variant==='offline';
+  const state={done,busy,retry,pickup,latest,eligible:pickup&&latest&&live.can_resume};
+  renderConnection(state);
+  renderPickup(state);
+  renderOfflinePanel(state);
+
+  const entries=[['offline','final']];
   for(let v of ['pickup','previous','stream'])if(live[v+'_available'])entries.push([v,v]);
   let sel=$('version'),key=JSON.stringify(entries);
   if(sel.dataset.options!==key){
     sel.replaceChildren(...entries.map(([v,t])=>new Option(tr(t),v)));sel.dataset.options=key;
   }
   if(!pendingVariant&&sel.value!==live.variant)sel.value=live.variant;
-  show('versions',entries.length>1);
-  updateGuidance();
+  show('versions',done&&entries.length>1);
   const scores=!busy&&live.variant==='offline'&&Number.isFinite(live.quality_psnr);
   show('viewScores',scores);
   if(scores){
@@ -1248,6 +1289,7 @@ function paint(){
   }
   show('record',streaming());
   if(online)streamPanel();
+  else{show('versions',false);show('viewScores',false)}
   const low=memoryFailure();
   const free=live.gpu_free_bytes,capacity=live.gpu_total_bytes;
   show('gpuMemory',online&&(low||Number.isFinite(free)&&capacity>0));
@@ -1262,7 +1304,7 @@ function paint(){
     text('zipSeconds',(lang?'Inference ':'推理 ')+secs(prior.infer_s));
   }
   const status=online?liveState():job.state;
-  show('state',!online);
+  show('state',!online||streaming());
   const model=hasPlanes()?'InstantPGSR'+(m.pgsr?.preset?' · '+m.pgsr.preset.toUpperCase():''):m.gaussians?'InstantGS':'';
   text('modelNote',[!online&&job.name,m.width&&m.height?m.width+' × '+m.height:'',model].filter(Boolean).join('   ·   '));
   text('state',tr(status));
@@ -1272,10 +1314,12 @@ function paint(){
   if(!online&&busy){
     text('stage',job.detail==='ZipDepth'?'ZipDepth':tr(job.stage==='quality'?'calculating':job.stage||job.state));text('elapsed',secs(job.elapsed_s));$('progress').value=job.fraction??0;
   }
-  $('registered').replaceChildren(document.createTextNode(num(registered)),tag('small',' / '+num(count)));
+  // A new capture can report its image count before publishing its camera list.
+  const registeredNow=online&&count!=null&&registered>count?undefined:registered;
+  $('registered').replaceChildren(document.createTextNode(num(registeredNow)),tag('small',' / '+num(count)));
   const error=Number.isFinite(m.reproj_px);
   text('labelB',tr(error?'reproj':'rate'));
-  if(error||count&&registered!=null){
+  if(error||count&&registeredNow!=null){
     $('valB').replaceChildren(document.createTextNode(error?m.reproj_px.toFixed(2):(100*registered/count).toFixed(1)),tag('small',error?' px':'%'));
   }else text('valB','–');
   text('points',num(m.points??(off?m.offline_points||sparseCount:undefined)));text('gaussians',num(m.gaussians||undefined));
@@ -1688,12 +1732,16 @@ async function pairing(resume=false,replace=false){
   if(modeBusy(job)||occupied())return warn(tr('noGPU'));
   const args={lang:lang?'en':'zh'};
   if(resume)Object.assign(args,{mode:'resume',reuse:!!live.phone_reusable&&!replace,round:live.resume_round,run_id:live.run_id,frame:ids.includes(frame)?frame:live.frame_ids[0]});
+  const referenceNumber=ids.indexOf(args.frame)+1;
   const result=await phone.call('pair',args);
-  if(result.reused)return toast(tr('sentRef')+' #'+result.reference_frame);
+  if(result.reused){
+    const index=ids.indexOf(result.reference_frame);
+    return toast(tr('sentRef')+(index>=0?' · #'+(index+1):''));
+  }
   const body=dialog(tr(resume?'extend':'pair'),'qr');
   const qr=tag('img',null,'qr');qr.alt=tr('pair');
   body.append(qr,tag('p',tr('scan')));
-  if(resume)body.append(tag('p',tr('ref')+' #'+args.frame+' · '+tr('hintAdd')));
+  if(resume)body.append(tag('p',tr('ref')+' #'+referenceNumber+' · '+tr('hintAdd')));
   const line=tag('div',null,'row phoneEndpoint'),address=tag('small');
   line.append(address);body.append(line);
   if(!result.ticket){
@@ -1708,9 +1756,9 @@ async function pairing(resume=false,replace=false){
   activeQR={image:qr,address,button,note};
   updateQR(activeQR,result);
 }
-act('pair',()=>pairing());act('fresh',()=>requestReset(true));act('resetBatch',()=>requestReset(false));act('extend',()=>pairing(true));
+act('pair',()=>pairing());act('fresh',()=>requestReset(true));act('resetBatch',()=>requestReset(false));act('extend',()=>live.phone_reusable&&pairing(true));
 act('finish',()=>phone.send('finish'));
-act('otherDevice',()=>pairing(true,true));act('unpair',()=>phone.send('unpair'));
+act('otherDevice',()=>pairing(live.offline_state==='ready',true));act('unpair',()=>phone.send('unpair'));
 $('version').onchange=e=>{
   const variant=e.target.value;
   phone.send('variant',{variant,run_id:live.run_id});

@@ -55,7 +55,7 @@ Open the [desktop workbench](http://127.0.0.1:17501/). From **Home**, select **U
 
 Ordinary offline jobs default to InstantGS. Select **SfM + 3DGS** to switch to InstantPGSR.
 
-Phone scans use InstantGS for live RGB previews. When you stop a scan or finish adding views, the full installation defaults to **InstantPGSR Fast**. Change **Phone scan → After capture** to use Full or InstantGS. The server remembers your choice. If InstantPGSR V2 is unavailable, the service uses InstantGS. Both PGSR presets support optional ZipDepth supervision. Once a PGSR result is ready, switch between RGB, depth and camera-space normals at the same viewpoint. Depth uses scene units, with warm colors close to the camera and cool colors farther away.
+Phone scans use InstantGS for live RGB previews. When you stop a scan or finish adding views, the full installation defaults to **InstantPGSR Fast**. Change **Phone scan → Offline rebuild** to use Full or InstantGS. The server remembers your choice. If InstantPGSR V2 is unavailable, the service uses InstantGS. Both PGSR presets support optional ZipDepth supervision. Once a PGSR result is ready, switch between RGB, depth and camera-space normals at the same viewpoint. The depth palette adapts to the visible scene as you move. Warm colors are closer and cool colors are farther away within the current view.
 
 After capture, change the trainer and click **Rebuild offline** to recompute poses and Gaussians from the same photos. The live page retains the previous version for comparison. You can add photos from the latest model. Saving a phone model leaves the desktop preview intact.
 

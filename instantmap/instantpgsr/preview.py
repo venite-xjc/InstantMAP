@@ -1,38 +1,26 @@
 """Interactive, camera-space visualizations of the native plane renderer."""
-import math
 
 
-def depth_limits(scene, frame):
-    """Fix the palette to the reference camera so orbiting does not change colors."""
-    import numpy as np
+def depth_limits(z, valid):
+    """Estimate the 2nd and 98th percentiles across the current visible surface."""
+    import torch
 
-    sink = scene.sink
-    xyz = getattr(scene, 'prev_xyz', None)
-    if xyz is not None and len(xyz):
-        pose = sink._last[sink._slots[frame]]
-        points = xyz[::max(1, (len(xyz)+16383)//16384)]
-        camera = points @ pose[:, :3].T + pose[:, 3]
-        z = camera[:, 2]
-        visible = (np.isfinite(camera).all(axis=1) & (z > 1e-6)
-                   & (abs(camera[:, 0]) <= z*(.5*sink.width/sink.focal))
-                   & (abs(camera[:, 1]) <= z*(.5*sink.height/sink.focal)))
-        if visible.sum() >= 8:
-            near, far = np.percentile(z[visible], [5, 95])*sink.world_scale
-            if math.isfinite(far) and 1e-6 < near <= far:
-                # Flat scenes need finite contrast around a single depth.
-                if far < near*1.1:
-                    near, far = .85*near, 1.15*far
-                return float(near), float(far)
-    extent = float(scene.extent)
-    if not math.isfinite(extent) or extent <= 0:
-        raise ValueError('Invalid scene extent for depth display')
-    return max(1e-6, .15*extent), max(1e-5, 5.*extent)
+    # Sample by rank among valid pixels so a tiny object against a large
+    # background still fills the palette. Keep the sort bounded on the GPU.
+    counts = valid.flatten().cumsum(0, dtype=torch.int32)
+    size = min(32749, z.numel())  # Avoid strides aligned with common image widths.
+    ranks = (torch.arange(size, device=z.device) + .5) * (counts[-1] / size)
+    indices = torch.searchsorted(counts, ranks.ceil().int())
+    values = z.flatten().index_select(0, indices).sort().values
+    trim = size // 50
+    bounds = torch.stack((values[trim], values[-1-trim]))
+    return torch.where(counts[-1] > 0, bounds, 0.)
 
 
 class PlanePreview:
     """Convert composited normals or camera Z to planar RGB8 on the render device."""
     def __init__(self):
-        self._palette = self._frame = self._limits = None
+        self._palette = None
 
     def draw(self, state, camera, scene, channel, meta):
         import torch
@@ -58,13 +46,14 @@ class PlanePreview:
                 import numpy as np
                 lut = cv2.applyColorMap(np.arange(256, dtype=np.uint8), cv2.COLORMAP_TURBO)
                 self._palette = torch.as_tensor(lut.reshape(256, 3)[:, ::-1].copy(), device=z.device)
-            if self._frame != meta['frame']:
-                self._limits = depth_limits(scene, meta['frame'])
-                self._frame = meta['frame']
-            near, far = self._limits
-            meta['depth_range'] = [near, far]
-            # Inverse Z puts nearby detail at the warm end of the palette.
-            index = (z.reciprocal() - 1/far) * (255/(1/near - 1/far))
+            bounds = depth_limits(z, valid)
+            # Log Z preserves detail at both ends of the range. Center a flat
+            # surface in the palette instead of stretching numerical noise.
+            near, far = bounds.clamp_min(1e-30).log().unbind()
+            span = (far - near).clamp_min(1e-4)
+            index = 127.5 + ((near + far) * .5 - z.log()) * (255 / span)
             rgb = self._palette[index.nan_to_num_(nan=0.).clamp_(0, 255).long()]
+            limits = bounds.tolist()
+            meta['depth_range'] = limits if limits[0] > 0 else None
         rgb.masked_fill_(~valid[..., None], 0)
         return rgb.permute(2, 0, 1).contiguous()
