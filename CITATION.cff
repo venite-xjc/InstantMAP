@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+message: "If you use InstantMAP in your work, please cite the software version you used."
+type: software
+license: Apache-2.0
+title: "InstantMAP"
+version: "0.7.0"
+authors:
+  - name: "InstantMAP contributors"
+abstract: "InstantMAP recovers camera poses and sparse point clouds from images, video, and live phone capture. It exports COLMAP models and integrates with InstantGS for novel view synthesis."
+keywords:
+  - structure from motion
+  - camera pose estimation
+  - incremental reconstruction
+  - Gaussian splatting

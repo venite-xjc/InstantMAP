@@ -1,0 +1,91 @@
+/* Shared primitives for the standalone camera window. */
+:root {
+  color-scheme: dark;
+  --bg: #0a0c0f;
+  --panel: #14171b;
+  --stroke: #ffffff18;
+  --text: #f1f4f5;
+  --muted: #a2abb4;
+  --green: #76edd3;
+  --danger: #ff969c;
+  --soft: #c2c9d0;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font: 14px/1.5 -apple-system, BlinkMacSystemFont, system-ui, 'PingFang SC', 'Microsoft Yahei', sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f4f6f8;
+  --panel: #fff;
+  --stroke: #15293920;
+  --text: #18242c;
+  --muted: #566673;
+  --green: #007a69;
+  --danger: #af3642;
+  --soft: #3e505e;
+}
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body, h1, p, dl, dd { margin: 0 }
+button {
+  cursor: pointer;
+  white-space: nowrap;
+  font: inherit;
+  font-size: 13px;
+  color: inherit;
+  background: var(--panel);
+  border: 1px solid var(--stroke);
+  border-radius: 9px;
+  padding: 7px 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+button:active:not(:disabled) { filter: brightness(.85) }
+button:disabled { cursor: default; opacity: .52 }
+button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px }
+button.primary {
+  background: linear-gradient(175deg, #92f3db, #64e1c9);
+  border-color: #b8ffec50;
+  color: #08231d;
+  font-weight: 640;
+  box-shadow: inset 0 1px #ffffff54, 0 3px 12px #0004;
+}
+button.stop { background: #321a20; border-color: #703740; color: var(--danger); font-weight: 600 }
+[data-theme="light"] button.primary {
+  color: #fff;
+  background: linear-gradient(175deg, #008371, #006e60);
+  border-color: #006e6033;
+  box-shadow: inset 0 1px #ffffff25, 0 3px 9px #007a691f;
+}
+[data-theme="light"] button.primary:disabled {
+  color: #52696a; background: #dce7e8; border-color: #cddcdd; box-shadow: none; opacity: 1;
+}
+[data-theme="light"] button.stop { background: #fff0f0; border-color: #e7bdbf }
+button svg, .prefs svg, .langIcon {
+  width: 19px;
+  height: 19px;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.brand, .status { display: flex; align-items: center; gap: 8px; white-space: nowrap }
+.brand { font-size: 19px; font-weight: 650; letter-spacing: -.7px }
+.brandMark { display: block; object-fit: contain; width: 37px; height: 37px }
+.status { font-size: 12px; font-weight: 500; gap: 8px; color: var(--muted) }
+.status:before, .led { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: currentColor }
+.status.online { color: var(--green) }
+.status.online:before { box-shadow: 0 0 0 4px #76edd314 }
+[data-theme="light"] .status.online:before { box-shadow: 0 0 0 4px #007a6915 }
+.status.offline:before, .danger { color: var(--danger) }

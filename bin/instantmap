@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -eo pipefail
+launcher="$0"
+if [[ -L "$launcher" ]]; then
+    launcher=$(python3 -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$launcher")
+fi
+root=$(cd "$(dirname "$launcher")/.." && pwd -P)
+if [[ -f "$root/.env" ]]; then source "$root/.env"; fi
+source "$root/scripts/env.sh"
+exec "${INSTANTMAP_PYTHON:-python3}" -Bu -m instantmap "$@"

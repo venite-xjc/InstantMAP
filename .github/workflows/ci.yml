@@ -1,0 +1,60 @@
+name: Source checks
+
+"on": [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  windows-client:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.11"
+      - name: Check Windows launcher and client
+        run: |
+          .\instantmap.cmd --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\instantmap.cmd connect --help
+  cpu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: "22"
+          package-manager-cache: false
+      - name: Check Python, shell and browser entry points
+        run: |
+          python -m compileall -q instantmap runtime scripts
+          for script in bin/instantmap scripts/*.sh runtime/*/build.sh; do bash -n "$script"; done
+          for module in frontend/*.js; do node --input-type=module --check < "$module"; done
+          bin/instantmap --version
+          for command in sfm gs planes serve connect doctor; do bin/instantmap "$command" --help >/dev/null; done
+      - name: Rebuild benchmark tables and figures
+        run: |
+          python scripts/summarize_benchmark.py
+          python scripts/plot_sfm.py
+          python scripts/plot_showcase.py
+          git diff --exit-code -- docs
+      - name: Verify the source distributions
+        run: |
+          python scripts/release.py --bundle
+          (cd dist && sha256sum -c SHA256SUMS)
+          git clone --quiet dist/InstantMAP.bundle "$RUNNER_TEMP/InstantMAP"
+          git -C "$RUNNER_TEMP/InstantMAP" fsck --strict
+          test "$(git rev-parse 'HEAD^{tree}')" = "$(git -C "$RUNNER_TEMP/InstantMAP" rev-parse 'HEAD^{tree}')"
+          "$RUNNER_TEMP/InstantMAP/bin/instantmap" --version
