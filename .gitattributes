@@ -1,6 +1,8 @@
 * text=auto eol=lf
 *.png binary
 *.jpg binary
+*.avif binary
+*.mp4 binary
 *.pdf binary
 *.gz binary
 *.svg text eol=lf

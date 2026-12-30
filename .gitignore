@@ -59,6 +59,7 @@ node_modules/
 *.tar.gz
 !docs/mip360-raw.tar.gz
 *.mp4
+!docs/assets/instantmap-demo.mp4
 *.mov
 *.webm
 *.npy
