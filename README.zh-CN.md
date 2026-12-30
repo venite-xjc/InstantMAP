@@ -16,7 +16,7 @@
     </picture>
   </a>
 </p>
-
+ 
 InstantMAP 采用 CUDA 重写了 SfM 的关键组件，通过稀疏化图像匹配和早期束调整，在 Mip-NeRF 360 上实现了**亚秒级 SfM**，位姿精度接近 COLMAP。系统同时支持**离线全局重建**和**在线增量建图**。
 
 [![SfM 速度与位姿精度。InstantMAP 在 Mip-NeRF 360 上达到 308.73 FPS，平均每景 0.698 秒。下图对比五个数据集上的位姿 AUC@5°。](docs/assets/benchmark.zh-CN.svg)](docs/assets/benchmark.zh-CN.svg)
