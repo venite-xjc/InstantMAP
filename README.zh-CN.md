@@ -15,8 +15,6 @@
       <img src="docs/assets/instantmap-demo.jpg" width="100%" alt="InstantMAP 离线重建、新视角合成和手机实时扫描演示">
     </picture>
   </a>
-  <br>
-  <a href="https://github.com/venite-xjc/InstantMAP/raw/refs/heads/main/docs/assets/instantmap-demo.mp4">下载演示视频 · 1080p MP4 · 44.5 s · 9.25 MB</a>
 </p>
 
 InstantMAP 采用 CUDA 重写了 SfM 的关键组件，通过稀疏化图像匹配和早期束调整，在 Mip-NeRF 360 上实现了**亚秒级 SfM**，位姿精度接近 COLMAP。系统同时支持**离线全局重建**和**在线增量建图**。

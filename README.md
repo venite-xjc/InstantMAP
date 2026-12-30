@@ -15,8 +15,6 @@
       <img src="docs/assets/instantmap-demo.jpg" width="100%" alt="InstantMAP demo showing offline reconstruction, novel views and real-time phone scanning">
     </picture>
   </a>
-  <br>
-  <a href="https://github.com/venite-xjc/InstantMAP/raw/refs/heads/main/docs/assets/instantmap-demo.mp4">Download the demo · 1080p MP4 · 44.5 s · 9.25 MB</a>
 </p>
 
 InstantMAP runs **SfM in under a second per scene** on Mip-NeRF 360 with pose accuracy close to COLMAP. We rewrote the core SfM stages in CUDA, matching selected image pairs and using sparse observations in early bundle adjustment. InstantMAP supports **offline global SfM** and **online incremental SfM**.
