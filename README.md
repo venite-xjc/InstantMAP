@@ -107,9 +107,7 @@ bin/instantmap gs -i "$HOME/data/scene/images" -o ./results/planes \
 
 Switch between the camera path, sparse cloud and trained Gaussians. Scrub the timeline to inspect a view, or double-click in the scene to set the orbit center.
 
-| [Offline reconstruction](docs/assets/workbench.jpg) | [Phone scan](docs/assets/workbench-live.png) |
-|:--|:--|
-| [![Garden camera poses and sparse reconstruction](docs/assets/workbench.jpg)](docs/assets/workbench.jpg) | [![Phone capture and post-capture training settings](docs/assets/workbench-live.png)](docs/assets/workbench-live.png) |
+<a href="docs/assets/workbench-offline.gif"><img src="docs/assets/workbench-offline.gif" width="100%" alt="Choose a folder, run SfM and switch to the 3DGS view"></a>
 
 ### Start the workbench
 
@@ -136,9 +134,13 @@ From **Home**, choose **Use photos or video** to browse folders on the GPU host.
 
 *InstantGS updates the live preview. When you stop scanning, InstantPGSR Fast refines the scene by default. Choose Full or InstantGS under **Offline rebuild**. ZipDepth is optional.*
 
+<a href="docs/assets/workbench-phone.gif"><img src="docs/assets/workbench-phone.gif" width="100%" alt="Pair a phone, scan and add views using a reference image"></a>
+
 ### Review and rebuild
 
 Box-select misplaced cameras or filter views by PSNR and SSIM. Adjust the selection before confirming. InstantMAP keeps the original photos, so you can [add views](#live-capture) or [retry after freeing GPU memory](docs/MEMORY.md).
+
+<a href="docs/assets/workbench-review.gif"><img src="docs/assets/workbench-review.gif" width="100%" alt="Select cameras, filter by image quality and review exclusions before rebuilding"></a>
 
 On **Home**, open **Storage** to see and copy paths on the GPU host. **Scene history** lets you open exports or delete old data. Saved scenes and phone captures are separate. Review the folders, file count and size before confirming a permanent deletion. **Reset** clears the preview and keeps saved files. Keep the pairing QR code private. See [security and storage](SECURITY.md).
 

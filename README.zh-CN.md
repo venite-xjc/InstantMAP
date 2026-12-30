@@ -107,9 +107,7 @@ bin/instantmap gs -i "$HOME/data/scene/images" -o ./results/planes \
 
 在同一视窗中切换相机轨迹、稀疏点云和高斯渲染。拖动时间轴可以回到任意拍摄视角，双击场景可以指定旋转中心。
 
-| [离线重建](docs/assets/workbench.jpg) | [手机实时建图](docs/assets/workbench-live.png) |
-|:--|:--|
-| [![Garden 的相机位姿和稀疏点云](docs/assets/workbench.jpg)](docs/assets/workbench.jpg) | [![手机扫描、拍摄提示和停拍重建设置](docs/assets/workbench-live.png)](docs/assets/workbench-live.png) |
+<a href="docs/assets/workbench-offline.gif"><img src="docs/assets/workbench-offline.gif" width="100%" alt="选择图像目录，运行 SfM 并切换到 3DGS 视图"></a>
 
 ### 启动工作台
 
@@ -136,9 +134,13 @@ bin/instantmap connect my-gpu-host --start --gpu 0 --input-root '~/data' --open
 
 *拍摄时用 InstantGS 实时预览，停拍后默认用 InstantPGSR 快速档重建。可在「停拍后离线重建」中切换到全量档或 InstantGS。ZipDepth 深度监督按需开启。*
 
+<a href="docs/assets/workbench-phone.gif"><img src="docs/assets/workbench-phone.gif" width="100%" alt="连接手机、实时扫描并对照参考画面补拍"></a>
+
 ### 检查与重建
 
 离线重建和手机扫描都支持[手动剔除视角](docs/USAGE.zh-CN.md#检查和剔除视角)。在点云里框选偏离轨迹的相机，或按 PSNR 和 SSIM 筛选低质量画面，核对后再确认剔除。工作台会保留原图，方便[继续补拍](#手机实时建图)或[释放显存后重试](docs/MEMORY.md)。
+
+<a href="docs/assets/workbench-review.gif"><img src="docs/assets/workbench-review.gif" width="100%" alt="框选相机、按画质筛选并核对要剔除的视角后重建"></a>
 
 在 **首页 → 存储目录** 查看和复制 GPU 主机上的实际路径。通过 **历史场景与任务** 打开场景或清理旧数据。保存的场景和手机采集分开管理，永久删除前可以核对目录、文件数和大小。**清除重置** 会保留已保存的文件。请勿公开配对二维码。详见[安全与数据存储](SECURITY.md)。
 

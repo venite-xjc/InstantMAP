@@ -23,6 +23,7 @@ EXTRA = {'bin/instantmap','frontend/garden.bin','runtime/fast/gpu/vendor/LICENSE
          'docs/assets/instantmap-demo.avif','docs/assets/instantmap-demo.jpg','docs/assets/instantmap-demo.mp4',
          'docs/assets/banner.svg','docs/assets/benchmark.svg','docs/assets/benchmark.zh-CN.svg',
          'docs/sfm-benchmarks.csv','docs/sfm-solver.csv',
+         'docs/assets/workbench-offline.gif','docs/assets/workbench-phone.gif','docs/assets/workbench-review.gif',
          'docs/assets/workbench.jpg','docs/assets/workbench-gs.jpg','docs/assets/showcase.jpg',
          'docs/assets/workbench-live.png','docs/assets/workbench-live-dark.png',
          'docs/nvs-scenes.csv','docs/render-gallery.csv','docs/assets/novel-views.jpg',
