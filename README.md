@@ -138,7 +138,7 @@ From **Home**, choose **Use photos or video** to browse folders on the GPU host.
 
 ### Review and rebuild
 
-Box-select misplaced cameras or filter views by PSNR and SSIM. Adjust the selection before confirming. InstantMAP keeps the original photos, so you can [add views](#live-capture) or [retry after freeing GPU memory](docs/MEMORY.md).
+Box-select misplaced cameras or [filter views by PSNR and SSIM](docs/QUICKSTART.md#review-and-exclude-views). Adjust the selection before confirming. InstantMAP keeps the original photos, so you can [add views](#live-capture) or [retry after freeing GPU memory](docs/MEMORY.md).
 
 <a href="docs/assets/workbench-review.gif"><img src="docs/assets/workbench-review.gif" width="100%" alt="Select cameras, filter by image quality and review exclusions before rebuilding"></a>
 
