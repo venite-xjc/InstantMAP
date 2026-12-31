@@ -1,6 +1,6 @@
 //********************************************************//
 // CUDA SIFT extractor by Marten Bjorkman aka Celebrandil //
-//********************************************************//  
+//********************************************************//
 
 #include "cudautils.h"
 #include "cudaSiftD.h"
@@ -12,9 +12,9 @@
 
 __constant__ int d_MaxNumPoints;
 __device__ unsigned int d_PointCounter[8*2+1];
-__constant__ float d_ScaleDownKernel[5]; 
-__constant__ float d_LowPassKernel[2*LOWPASS_R+1]; 
-__constant__ float d_LaplaceKernel[8*12*16]; 
+__constant__ float d_ScaleDownKernel[5];
+__constant__ float d_LowPassKernel[2*LOWPASS_R+1];
+__constant__ float d_LaplaceKernel[8*12*16];
 
 ///////////////////////////////////////////////////////////////////////////////
 // Lowpass filter and subsample image
@@ -45,7 +45,7 @@ __global__ void ScaleDownDenseShift(float *d_Result, float *d_Data, int width, i
   if (tx<W2 && ty<H2 && xs<(width/2) && ys<(height/2)) {
     float *ptr = &brows[BW*(ty*2) + (tx*2)];
     d_Result[ys*newpitch + xs] = k0*(ptr[0] + ptr[4*BW]) + k1*(ptr[1*BW] + ptr[3*BW]) + k2*ptr[2*BW];
-  } 
+  }
 }
 
 __global__ void ScaleDownDense(float *d_Result, float *d_Data, int width, int pitch, int height, int newpitch)
@@ -54,7 +54,7 @@ __global__ void ScaleDownDense(float *d_Result, float *d_Data, int width, int pi
 #define BH (SCALEDOWN_H+4)
 #define W2 (SCALEDOWN_W/2)
 #define H2 (SCALEDOWN_H/2)
-  __shared__ float irows[BH*BW]; 
+  __shared__ float irows[BH*BW];
   __shared__ float brows[BH*W2];
   const int tx = threadIdx.x;
   const int ty = threadIdx.y;
@@ -78,12 +78,12 @@ __global__ void ScaleDownDense(float *d_Result, float *d_Data, int width, int pi
   if (tx<W2 && ty<H2 && xs<(width/2) && ys<(height/2)) {
     float *ptr = &brows[W2*(ty*2) + tx];
     d_Result[ys*newpitch + xs] = k0*(ptr[0] + ptr[4*W2]) + k1*(ptr[1*W2] + ptr[3*W2]) + k2*ptr[2*W2];
-  } 
+  }
 }
 
 __global__ void ScaleDown(float *d_Result, float *d_Data, int width, int pitch, int height, int newpitch)
 {
-  __shared__ float inrow[SCALEDOWN_W+4]; 
+  __shared__ float inrow[SCALEDOWN_W+4];
   __shared__ float brow[5*(SCALEDOWN_W/2)];
   __shared__ int yRead[SCALEDOWN_H+4];
   __shared__ int yWrite[SCALEDOWN_H+4];
@@ -101,7 +101,7 @@ __global__ void ScaleDown(float *d_Result, float *d_Data, int width, int pitch, 
   float k1 = d_ScaleDownKernel[1];
   float k2 = d_ScaleDownKernel[2];
   if (tx<SCALEDOWN_H+4) {
-    int y = yStart + tx - 2; 
+    int y = yStart + tx - 2;
     y = (y<0 ? 0 : y);
     y = (y>=height ? height-1 : y);
     yRead[tx] = y*pitch;
@@ -209,22 +209,22 @@ __global__ void ExtractSiftDescriptors(hipTextureObject_t texObj, SiftPoint *d_s
   float sina = sinf(theta);           // cosa -sina
   float cosa = cosf(theta);           // sina  cosa
   float scale = 12.0f/16.0f*d_sift[bx].scale;
-  float ssina = scale*sina; 
+  float ssina = scale*sina;
   float scosa = scale*cosa;
 
   for (int y=ty;y<16;y+=8) {
     float xpos = d_sift[bx].xpos + (tx-7.5f)*scosa - (y-7.5f)*ssina + 0.5f;
     float ypos = d_sift[bx].ypos + (tx-7.5f)*ssina + (y-7.5f)*scosa + 0.5f;
-    float dx = tex2D<float>(texObj, xpos+cosa, ypos+sina) - 
+    float dx = tex2D<float>(texObj, xpos+cosa, ypos+sina) -
       tex2D<float>(texObj, xpos-cosa, ypos-sina);
-    float dy = tex2D<float>(texObj, xpos-sina, ypos+cosa) - 
+    float dy = tex2D<float>(texObj, xpos-sina, ypos+cosa) -
       tex2D<float>(texObj, xpos+sina, ypos-cosa);
     float grad = gauss[y]*gauss[tx] * sqrtf(dx*dx + dy*dy);
     float angf = 4.0f/3.1415f*atan2f(dy, dx) + 4.0f;
-    
-    int hori = (tx + 2)/4 - 1;      // Convert from (tx,y,angle) to bins      
+
+    int hori = (tx + 2)/4 - 1;      // Convert from (tx,y,angle) to bins
     float horf = (tx - 1.5f)/4.0f - hori;
-    float ihorf = 1.0f - horf;           
+    float ihorf = 1.0f - horf;
     int veri = (y + 2)/4 - 1;
     float verf = (y - 1.5f)/4.0f - veri;
     float iverf = 1.0f - verf;
@@ -232,11 +232,11 @@ __global__ void ExtractSiftDescriptors(hipTextureObject_t texObj, SiftPoint *d_s
     int angp = (angi<7 ? angi+1 : 0);
     angf -= angi;
     float iangf = 1.0f - angf;
-    
-    int hist = 8*(4*veri + hori);   // Each gradient measure is interpolated 
+
+    int hist = 8*(4*veri + hori);   // Each gradient measure is interpolated
     int p1 = angi + hist;           // in angles, xpos and ypos -> 8 stores
     int p2 = angp + hist;
-    if (tx>=2) { 
+    if (tx>=2) {
       float grad1 = ihorf*grad;
       if (y>=2) {   // Upper left
         float grad2 = iverf*grad1;
@@ -245,11 +245,11 @@ __global__ void ExtractSiftDescriptors(hipTextureObject_t texObj, SiftPoint *d_s
       }
       if (y<=13) {  // Lower left
         float grad2 = verf*grad1;
-	atomicAdd(buffer + p1+32, iangf*grad2); 
+	atomicAdd(buffer + p1+32, iangf*grad2);
 	atomicAdd(buffer + p2+32,  angf*grad2);
       }
     }
-    if (tx<=13) { 
+    if (tx<=13) {
       float grad1 = horf*grad;
       if (y>=2) {    // Upper right
         float grad2 = iverf*grad1;
@@ -272,10 +272,10 @@ __global__ void ExtractSiftDescriptors(hipTextureObject_t texObj, SiftPoint *d_s
   if ((idx&31)==0)
     sums[idx/32] = sum;
   __syncthreads();
-  float tsum1 = sums[0] + sums[1] + sums[2] + sums[3]; 
+  float tsum1 = sums[0] + sums[1] + sums[2] + sums[3];
   tsum1 = min(buffer[idx] * rsqrtf(tsum1), 0.2f);
-  
-  sum = tsum1*tsum1; 
+
+  sum = tsum1*tsum1;
   for (int i=16;i>0;i/=2)
     sum += ShiftDown(sum, i);
   if ((idx&31)==0)
@@ -304,7 +304,7 @@ __device__ float FastAtan2(float y, float x)
   r = (y<0 ? -r : r);
   return r;
 }
-       
+
 __global__ void ExtractSiftDescriptorsCONSTNew(hipTextureObject_t texObj, SiftPoint *d_sift, float subsampling, int octave)
 {
   __shared__ float gauss[16];
@@ -320,9 +320,9 @@ __global__ void ExtractSiftDescriptorsCONSTNew(hipTextureObject_t texObj, SiftPo
   int fstPts = min(d_PointCounter[2*octave-1], d_MaxNumPoints);
   int totPts = min(d_PointCounter[2*octave+1], d_MaxNumPoints);
   //if (tx==0 && ty==0)
-  //  printf("%d %d %d %d\n", octave, fstPts, min(d_PointCounter[2*octave], d_MaxNumPoints), totPts); 
+  //  printf("%d %d %d %d\n", octave, fstPts, min(d_PointCounter[2*octave], d_MaxNumPoints), totPts);
   for (int bx = blockIdx.x + fstPts; bx < totPts; bx += gridDim.x) {
-    
+
     buffer[idx] = 0.0f;
     __syncthreads();
 
@@ -331,22 +331,22 @@ __global__ void ExtractSiftDescriptorsCONSTNew(hipTextureObject_t texObj, SiftPo
     float sina = __sinf(theta);           // cosa -sina
     float cosa = __cosf(theta);           // sina  cosa
     float scale = 12.0f/16.0f*d_sift[bx].scale;
-    float ssina = scale*sina; 
+    float ssina = scale*sina;
     float scosa = scale*cosa;
-    
+
     for (int y=ty;y<16;y+=8) {
-      float xpos = d_sift[bx].xpos + (tx-7.5f)*scosa - (y-7.5f)*ssina + 0.5f; 
+      float xpos = d_sift[bx].xpos + (tx-7.5f)*scosa - (y-7.5f)*ssina + 0.5f;
       float ypos = d_sift[bx].ypos + (tx-7.5f)*ssina + (y-7.5f)*scosa + 0.5f;
-      float dx = tex2D<float>(texObj, xpos+cosa, ypos+sina) - 
+      float dx = tex2D<float>(texObj, xpos+cosa, ypos+sina) -
 	tex2D<float>(texObj, xpos-cosa, ypos-sina);
-      float dy = tex2D<float>(texObj, xpos-sina, ypos+cosa) - 
+      float dy = tex2D<float>(texObj, xpos-sina, ypos+cosa) -
 	tex2D<float>(texObj, xpos+sina, ypos-cosa);
       float grad = gauss[y]*gauss[tx] * __fsqrt_rn(dx*dx + dy*dy);
       float angf = 4.0f/3.1415f*FastAtan2(dy, dx) + 4.0f;
-      
-      int hori = (tx + 2)/4 - 1;      // Convert from (tx,y,angle) to bins      
+
+      int hori = (tx + 2)/4 - 1;      // Convert from (tx,y,angle) to bins
       float horf = (tx - 1.5f)/4.0f - hori;
-      float ihorf = 1.0f - horf;           
+      float ihorf = 1.0f - horf;
       int veri = (y + 2)/4 - 1;
       float verf = (y - 1.5f)/4.0f - veri;
       float iverf = 1.0f - verf;
@@ -354,11 +354,11 @@ __global__ void ExtractSiftDescriptorsCONSTNew(hipTextureObject_t texObj, SiftPo
       int angp = (angi<7 ? angi+1 : 0);
       angf -= angi;
       float iangf = 1.0f - angf;
-      
-      int hist = 8*(4*veri + hori);   // Each gradient measure is interpolated 
+
+      int hist = 8*(4*veri + hori);   // Each gradient measure is interpolated
       int p1 = angi + hist;           // in angles, xpos and ypos -> 8 stores
       int p2 = angp + hist;
-      if (tx>=2) { 
+      if (tx>=2) {
 	float grad1 = ihorf*grad;
 	if (y>=2) {   // Upper left
 	  float grad2 = iverf*grad1;
@@ -367,11 +367,11 @@ __global__ void ExtractSiftDescriptorsCONSTNew(hipTextureObject_t texObj, SiftPo
 	}
 	if (y<=13) {  // Lower left
 	  float grad2 = verf*grad1;
-	  atomicAdd(buffer + p1+32, iangf*grad2); 
+	  atomicAdd(buffer + p1+32, iangf*grad2);
 	  atomicAdd(buffer + p2+32,  angf*grad2);
 	}
       }
-      if (tx<=13) { 
+      if (tx<=13) {
 	float grad1 = horf*grad;
 	if (y>=2) {    // Upper right
 	  float grad2 = iverf*grad1;
@@ -386,7 +386,7 @@ __global__ void ExtractSiftDescriptorsCONSTNew(hipTextureObject_t texObj, SiftPo
       }
     }
     __syncthreads();
-    
+
     // Normalize twice and suppress peaks first time
     float sum = buffer[idx]*buffer[idx];
     for (int i=16;i>0;i/=2)
@@ -394,16 +394,16 @@ __global__ void ExtractSiftDescriptorsCONSTNew(hipTextureObject_t texObj, SiftPo
     if ((idx&31)==0)
       sums[idx/32] = sum;
     __syncthreads();
-    float tsum1 = sums[0] + sums[1] + sums[2] + sums[3]; 
+    float tsum1 = sums[0] + sums[1] + sums[2] + sums[3];
     tsum1 = min(buffer[idx] * rsqrtf(tsum1), 0.2f);
-     
-    sum = tsum1*tsum1; 
+
+    sum = tsum1*tsum1;
     for (int i=16;i>0;i/=2)
       sum += ShiftDown(sum, i);
     if ((idx&31)==0)
       sums[idx/32] = sum;
     __syncthreads();
-    
+
     float tsum2 = sums[0] + sums[1] + sums[2] + sums[3];
     float *desc = d_sift[bx].data;
     desc[idx] = tsum1 * rsqrtf(tsum2);
@@ -415,7 +415,7 @@ __global__ void ExtractSiftDescriptorsCONSTNew(hipTextureObject_t texObj, SiftPo
     __syncthreads();
   }
 }
- 
+
 
 __global__ void ExtractSiftDescriptorsCONST(hipTextureObject_t texObj, SiftPoint *d_sift, float subsampling, int octave)
 {
@@ -432,9 +432,9 @@ __global__ void ExtractSiftDescriptorsCONST(hipTextureObject_t texObj, SiftPoint
   int fstPts = min(d_PointCounter[2*octave-1], d_MaxNumPoints);
   int totPts = min(d_PointCounter[2*octave+1], d_MaxNumPoints);
   //if (tx==0 && ty==0)
-  //  printf("%d %d %d %d\n", octave, fstPts, min(d_PointCounter[2*octave], d_MaxNumPoints), totPts); 
+  //  printf("%d %d %d %d\n", octave, fstPts, min(d_PointCounter[2*octave], d_MaxNumPoints), totPts);
   for (int bx = blockIdx.x + fstPts; bx < totPts; bx += gridDim.x) {
-    
+
     buffer[idx] = 0.0f;
     __syncthreads();
 
@@ -443,22 +443,22 @@ __global__ void ExtractSiftDescriptorsCONST(hipTextureObject_t texObj, SiftPoint
     float sina = sinf(theta);           // cosa -sina
     float cosa = cosf(theta);           // sina  cosa
     float scale = 12.0f/16.0f*d_sift[bx].scale;
-    float ssina = scale*sina; 
+    float ssina = scale*sina;
     float scosa = scale*cosa;
-    
+
     for (int y=ty;y<16;y+=8) {
-      float xpos = d_sift[bx].xpos + (tx-7.5f)*scosa - (y-7.5f)*ssina + 0.5f; 
+      float xpos = d_sift[bx].xpos + (tx-7.5f)*scosa - (y-7.5f)*ssina + 0.5f;
       float ypos = d_sift[bx].ypos + (tx-7.5f)*ssina + (y-7.5f)*scosa + 0.5f;
-      float dx = tex2D<float>(texObj, xpos+cosa, ypos+sina) - 
+      float dx = tex2D<float>(texObj, xpos+cosa, ypos+sina) -
 	tex2D<float>(texObj, xpos-cosa, ypos-sina);
-      float dy = tex2D<float>(texObj, xpos-sina, ypos+cosa) - 
+      float dy = tex2D<float>(texObj, xpos-sina, ypos+cosa) -
 	tex2D<float>(texObj, xpos+sina, ypos-cosa);
       float grad = gauss[y]*gauss[tx] * sqrtf(dx*dx + dy*dy);
       float angf = 4.0f/3.1415f*atan2f(dy, dx) + 4.0f;
-      
-      int hori = (tx + 2)/4 - 1;      // Convert from (tx,y,angle) to bins      
+
+      int hori = (tx + 2)/4 - 1;      // Convert from (tx,y,angle) to bins
       float horf = (tx - 1.5f)/4.0f - hori;
-      float ihorf = 1.0f - horf;           
+      float ihorf = 1.0f - horf;
       int veri = (y + 2)/4 - 1;
       float verf = (y - 1.5f)/4.0f - veri;
       float iverf = 1.0f - verf;
@@ -466,11 +466,11 @@ __global__ void ExtractSiftDescriptorsCONST(hipTextureObject_t texObj, SiftPoint
       int angp = (angi<7 ? angi+1 : 0);
       angf -= angi;
       float iangf = 1.0f - angf;
-      
-      int hist = 8*(4*veri + hori);   // Each gradient measure is interpolated 
+
+      int hist = 8*(4*veri + hori);   // Each gradient measure is interpolated
       int p1 = angi + hist;           // in angles, xpos and ypos -> 8 stores
       int p2 = angp + hist;
-      if (tx>=2) { 
+      if (tx>=2) {
 	float grad1 = ihorf*grad;
 	if (y>=2) {   // Upper left
 	  float grad2 = iverf*grad1;
@@ -479,11 +479,11 @@ __global__ void ExtractSiftDescriptorsCONST(hipTextureObject_t texObj, SiftPoint
 	}
 	if (y<=13) {  // Lower left
 	  float grad2 = verf*grad1;
-	  atomicAdd(buffer + p1+32, iangf*grad2); 
+	  atomicAdd(buffer + p1+32, iangf*grad2);
 	  atomicAdd(buffer + p2+32,  angf*grad2);
 	}
       }
-      if (tx<=13) { 
+      if (tx<=13) {
 	float grad1 = horf*grad;
 	if (y>=2) {    // Upper right
 	  float grad2 = iverf*grad1;
@@ -498,7 +498,7 @@ __global__ void ExtractSiftDescriptorsCONST(hipTextureObject_t texObj, SiftPoint
       }
     }
     __syncthreads();
-    
+
     // Normalize twice and suppress peaks first time
     float sum = buffer[idx]*buffer[idx];
     for (int i=16;i>0;i/=2)
@@ -506,16 +506,16 @@ __global__ void ExtractSiftDescriptorsCONST(hipTextureObject_t texObj, SiftPoint
     if ((idx&31)==0)
       sums[idx/32] = sum;
     __syncthreads();
-    float tsum1 = sums[0] + sums[1] + sums[2] + sums[3]; 
+    float tsum1 = sums[0] + sums[1] + sums[2] + sums[3];
     tsum1 = min(buffer[idx] * rsqrtf(tsum1), 0.2f);
-     
-    sum = tsum1*tsum1; 
+
+    sum = tsum1*tsum1;
     for (int i=16;i>0;i/=2)
       sum += ShiftDown(sum, i);
     if ((idx&31)==0)
       sums[idx/32] = sum;
     __syncthreads();
-    
+
     float tsum2 = sums[0] + sums[1] + sums[2] + sums[3];
     float *desc = d_sift[bx].data;
     desc[idx] = tsum1 * rsqrtf(tsum2);
@@ -527,7 +527,7 @@ __global__ void ExtractSiftDescriptorsCONST(hipTextureObject_t texObj, SiftPoint
     __syncthreads();
   }
 }
- 
+
 
 __global__ void ExtractSiftDescriptorsOld(hipTextureObject_t texObj, SiftPoint *d_sift, int fstPts, float subsampling)
 {
@@ -549,22 +549,22 @@ __global__ void ExtractSiftDescriptorsOld(hipTextureObject_t texObj, SiftPoint *
   float sina = sinf(theta);           // cosa -sina
   float cosa = cosf(theta);           // sina  cosa
   float scale = 12.0f/16.0f*d_sift[bx].scale;
-  float ssina = scale*sina; 
+  float ssina = scale*sina;
   float scosa = scale*cosa;
 
   for (int y=ty;y<16;y+=8) {
     float xpos = d_sift[bx].xpos + (tx-7.5f)*scosa - (y-7.5f)*ssina + 0.5f;
     float ypos = d_sift[bx].ypos + (tx-7.5f)*ssina + (y-7.5f)*scosa + 0.5f;
-    float dx = tex2D<float>(texObj, xpos+cosa, ypos+sina) - 
+    float dx = tex2D<float>(texObj, xpos+cosa, ypos+sina) -
       tex2D<float>(texObj, xpos-cosa, ypos-sina);
-    float dy = tex2D<float>(texObj, xpos-sina, ypos+cosa) - 
+    float dy = tex2D<float>(texObj, xpos-sina, ypos+cosa) -
       tex2D<float>(texObj, xpos+sina, ypos-cosa);
     float grad = gauss[y]*gauss[tx] * sqrtf(dx*dx + dy*dy);
     float angf = 4.0f/3.1415f*atan2f(dy, dx) + 4.0f;
-    
-    int hori = (tx + 2)/4 - 1;      // Convert from (tx,y,angle) to bins      
-    float horf = (tx - 1.5f)/4.0f - hori;  
-    float ihorf = 1.0f - horf;           
+
+    int hori = (tx + 2)/4 - 1;      // Convert from (tx,y,angle) to bins
+    float horf = (tx - 1.5f)/4.0f - hori;
+    float ihorf = 1.0f - horf;
     int veri = (y + 2)/4 - 1;
     float verf = (y - 1.5f)/4.0f - veri;
     float iverf = 1.0f - verf;
@@ -572,11 +572,11 @@ __global__ void ExtractSiftDescriptorsOld(hipTextureObject_t texObj, SiftPoint *
     int angp = (angi<7 ? angi+1 : 0);
     angf -= angi;
     float iangf = 1.0f - angf;
-    
-    int hist = 8*(4*veri + hori);   // Each gradient measure is interpolated 
+
+    int hist = 8*(4*veri + hori);   // Each gradient measure is interpolated
     int p1 = angi + hist;           // in angles, xpos and ypos -> 8 stores
     int p2 = angp + hist;
-    if (tx>=2) { 
+    if (tx>=2) {
       float grad1 = ihorf*grad;
       if (y>=2) {   // Upper left
         float grad2 = iverf*grad1;
@@ -585,11 +585,11 @@ __global__ void ExtractSiftDescriptorsOld(hipTextureObject_t texObj, SiftPoint *
       }
       if (y<=13) {  // Lower left
         float grad2 = verf*grad1;
-	atomicAdd(buffer + p1+32, iangf*grad2); 
+	atomicAdd(buffer + p1+32, iangf*grad2);
 	atomicAdd(buffer + p2+32,  angf*grad2);
       }
     }
-    if (tx<=13) { 
+    if (tx<=13) {
       float grad1 = horf*grad;
       if (y>=2) {    // Upper right
         float grad2 = iverf*grad1;
@@ -608,16 +608,16 @@ __global__ void ExtractSiftDescriptorsOld(hipTextureObject_t texObj, SiftPoint *
   // Normalize twice and suppress peaks first time
   if (idx<64)
     sums[idx] = buffer[idx]*buffer[idx] + buffer[idx+64]*buffer[idx+64];
-  __syncthreads();      
+  __syncthreads();
   if (idx<32) sums[idx] = sums[idx] + sums[idx+32];
-  __syncthreads();      
+  __syncthreads();
   if (idx<16) sums[idx] = sums[idx] + sums[idx+16];
-  __syncthreads();      
+  __syncthreads();
   if (idx<8)  sums[idx] = sums[idx] + sums[idx+8];
-  __syncthreads();      
+  __syncthreads();
   if (idx<4)  sums[idx] = sums[idx] + sums[idx+4];
-  __syncthreads();      
-  float tsum1 = sums[0] + sums[1] + sums[2] + sums[3]; 
+  __syncthreads();
+  float tsum1 = sums[0] + sums[1] + sums[2] + sums[3];
   buffer[idx] = buffer[idx] * rsqrtf(tsum1);
 
   if (buffer[idx]>0.2f)
@@ -625,16 +625,16 @@ __global__ void ExtractSiftDescriptorsOld(hipTextureObject_t texObj, SiftPoint *
   __syncthreads();
   if (idx<64)
     sums[idx] = buffer[idx]*buffer[idx] + buffer[idx+64]*buffer[idx+64];
-  __syncthreads();      
+  __syncthreads();
   if (idx<32) sums[idx] = sums[idx] + sums[idx+32];
-  __syncthreads();      
+  __syncthreads();
   if (idx<16) sums[idx] = sums[idx] + sums[idx+16];
-  __syncthreads();      
+  __syncthreads();
   if (idx<8)  sums[idx] = sums[idx] + sums[idx+8];
-  __syncthreads();      
+  __syncthreads();
   if (idx<4)  sums[idx] = sums[idx] + sums[idx+4];
-  __syncthreads();      
-  float tsum2 = sums[0] + sums[1] + sums[2] + sums[3]; 
+  __syncthreads();
+  float tsum2 = sums[0] + sums[1] + sums[2] + sums[3];
 
   float *desc = d_sift[bx].data;
   desc[idx] = buffer[idx] * rsqrtf(tsum2);
@@ -665,22 +665,22 @@ __device__ void ExtractSiftDescriptor(hipTextureObject_t texObj, SiftPoint *d_si
   float sina = sinf(theta);           // cosa -sina
   float cosa = cosf(theta);           // sina  cosa
   float scale = 12.0f/16.0f*d_sift[bx].scale;
-  float ssina = scale*sina; 
+  float ssina = scale*sina;
   float scosa = scale*cosa;
-  
+
   for (int y=ty;y<16;y+=8) {
     float xpos = d_sift[bx].xpos + (tx-7.5f)*scosa - (y-7.5f)*ssina + 0.5f;
     float ypos = d_sift[bx].ypos + (tx-7.5f)*ssina + (y-7.5f)*scosa + 0.5f;
-    float dx = tex2D<float>(texObj, xpos+cosa, ypos+sina) - 
+    float dx = tex2D<float>(texObj, xpos+cosa, ypos+sina) -
       tex2D<float>(texObj, xpos-cosa, ypos-sina);
-    float dy = tex2D<float>(texObj, xpos-sina, ypos+cosa) - 
+    float dy = tex2D<float>(texObj, xpos-sina, ypos+cosa) -
       tex2D<float>(texObj, xpos+sina, ypos-cosa);
     float grad = gauss[y]*gauss[tx] * sqrtf(dx*dx + dy*dy);
     float angf = 4.0f/3.1415f*atan2f(dy, dx) + 4.0f;
-    
-    int hori = (tx + 2)/4 - 1;      // Convert from (tx,y,angle) to bins      
+
+    int hori = (tx + 2)/4 - 1;      // Convert from (tx,y,angle) to bins
     float horf = (tx - 1.5f)/4.0f - hori;
-    float ihorf = 1.0f - horf;           
+    float ihorf = 1.0f - horf;
     int veri = (y + 2)/4 - 1;
     float verf = (y - 1.5f)/4.0f - veri;
     float iverf = 1.0f - verf;
@@ -688,11 +688,11 @@ __device__ void ExtractSiftDescriptor(hipTextureObject_t texObj, SiftPoint *d_si
     int angp = (angi<7 ? angi+1 : 0);
     angf -= angi;
     float iangf = 1.0f - angf;
-    
-    int hist = 8*(4*veri + hori);   // Each gradient measure is interpolated 
+
+    int hist = 8*(4*veri + hori);   // Each gradient measure is interpolated
     int p1 = angi + hist;           // in angles, xpos and ypos -> 8 stores
     int p2 = angp + hist;
-    if (tx>=2) { 
+    if (tx>=2) {
       float grad1 = ihorf*grad;
       if (y>=2) {   // Upper left
 	float grad2 = iverf*grad1;
@@ -701,11 +701,11 @@ __device__ void ExtractSiftDescriptor(hipTextureObject_t texObj, SiftPoint *d_si
       }
       if (y<=13) {  // Lower left
 	float grad2 = verf*grad1;
-	atomicAdd(buffer + p1+32, iangf*grad2); 
+	atomicAdd(buffer + p1+32, iangf*grad2);
 	atomicAdd(buffer + p2+32,  angf*grad2);
       }
     }
-    if (tx<=13) { 
+    if (tx<=13) {
       float grad1 = horf*grad;
       if (y>=2) {    // Upper right
 	float grad2 = iverf*grad1;
@@ -720,7 +720,7 @@ __device__ void ExtractSiftDescriptor(hipTextureObject_t texObj, SiftPoint *d_si
     }
   }
   __syncthreads();
-    
+
   // Normalize twice and suppress peaks first time
   float sum = buffer[idx]*buffer[idx];
   for (int i=16;i>0;i/=2)
@@ -728,16 +728,16 @@ __device__ void ExtractSiftDescriptor(hipTextureObject_t texObj, SiftPoint *d_si
   if ((idx&31)==0)
     sums[idx/32] = sum;
   __syncthreads();
-  float tsum1 = sums[0] + sums[1] + sums[2] + sums[3]; 
+  float tsum1 = sums[0] + sums[1] + sums[2] + sums[3];
   tsum1 = min(buffer[idx] * rsqrtf(tsum1), 0.2f);
-  
-  sum = tsum1*tsum1; 
+
+  sum = tsum1*tsum1;
   for (int i=16;i>0;i/=2)
     sum += ShiftDown(sum, i);
   if ((idx&31)==0)
     sums[idx/32] = sum;
   __syncthreads();
-  
+
   float tsum2 = sums[0] + sums[1] + sums[2] + sums[3];
   float *desc = d_sift[bx].data;
   desc[idx] = tsum1 * rsqrtf(tsum2);
@@ -768,7 +768,7 @@ __global__ void ComputeOrientations(hipTextureObject_t texObj, SiftPoint *d_Sift
   const int tx = threadIdx.x;
   const int bx = blockIdx.x + fstPts;
   float i2sigma2 = -1.0f/(4.5f*d_Sift[bx].scale*d_Sift[bx].scale);
-  if (tx<11) 
+  if (tx<11)
     gauss[tx] = exp(i2sigma2*(tx-5)*(tx-5));
   if (tx<64)
     hist[tx] = 0.0f;
@@ -780,8 +780,8 @@ __global__ void ComputeOrientations(hipTextureObject_t texObj, SiftPoint *d_Sift
   float xf = xp + xd;
   float yf = yp + yd;
   if (yd<11) {
-    float dx = tex2D<float>(texObj, xf+1.0, yf) - tex2D<float>(texObj, xf-1.0, yf); 
-    float dy = tex2D<float>(texObj, xf, yf+1.0) - tex2D<float>(texObj, xf, yf-1.0); 
+    float dx = tex2D<float>(texObj, xf+1.0, yf) - tex2D<float>(texObj, xf-1.0, yf);
+    float dy = tex2D<float>(texObj, xf, yf+1.0) - tex2D<float>(texObj, xf, yf-1.0);
     int bin = 16.0f*atan2f(dy, dx)/3.1416f + 16.5f;
     if (bin>31)
       bin = 0;
@@ -837,9 +837,9 @@ __global__ void ComputeOrientations(hipTextureObject_t texObj, SiftPoint *d_Sift
 	d_Sift[idx].orientation = 11.25f*(peak<0.0f ? peak+32.0f : peak);;
 	d_Sift[idx].subsampling = d_Sift[bx].subsampling;
       }
-    } 
+    }
   }
-} 
+}
 
 // With constant number of blocks
 __global__ void ComputeOrientationsCONSTNew(float *image, int w, int p, int h, SiftPoint *d_Sift, int octave)
@@ -851,9 +851,9 @@ __global__ void ComputeOrientationsCONSTNew(float *image, int w, int p, int h, S
   __shared__ float hist[2*LEN];
   __shared__ float gaussx[WID], gaussy[WID];
   const int tx = threadIdx.x;
-  
+
   int fstPts = min(d_PointCounter[2*octave-1], d_MaxNumPoints);
-  int totPts = min(d_PointCounter[2*octave+0], d_MaxNumPoints);  
+  int totPts = min(d_PointCounter[2*octave+0], d_MaxNumPoints);
   for (int bx = blockIdx.x + fstPts; bx < totPts; bx += gridDim.x) {
 
     float sc = d_Sift[bx].scale;
@@ -908,7 +908,7 @@ __global__ void ComputeOrientationsCONSTNew(float *image, int w, int p, int h, S
       float dy = img[y+1][x] - img[y-1][x];
       int bin = (int)((LEN/2)*atan2f(dy, dx)/3.1416f + (LEN/2) + 0.5f)%LEN;
       float grad = __fsqrt_rn(dx*dx + dy*dy);
-      atomicAdd(&hist[LEN + bin], grad*gaussx[x]*gaussy[y]); 
+      atomicAdd(&hist[LEN + bin], grad*gaussx[x]*gaussy[y]);
     }
     __syncthreads();
     int x1m = (tx>=1 ? tx-1 : tx+LEN-1);
@@ -945,7 +945,7 @@ __global__ void ComputeOrientationsCONSTNew(float *image, int w, int p, int h, S
       float val2 = hist[LEN + ((i1 + LEN - 1)%LEN)];
       float peak = i1 + 0.5f*(val1 - val2) / (2.0f*maxval1 - val1 - val2);
       d_Sift[bx].orientation = 360.0f*(peak<0.0f ? peak + LEN : peak)/LEN;
-      atomicMax(&d_PointCounter[2*octave+1], d_PointCounter[2*octave+0]); 
+      atomicMax(&d_PointCounter[2*octave+1], d_PointCounter[2*octave+0]);
       if (maxval2>0.8f*maxval1 && true) {
 	float val1 = hist[LEN + ((i2 + 1)%LEN)];
 	float val2 = hist[LEN + ((i2 + LEN - 1)%LEN)];
@@ -966,7 +966,7 @@ __global__ void ComputeOrientationsCONSTNew(float *image, int w, int p, int h, S
 #undef RAD
 #undef WID
 #undef LEN
-} 
+}
 
 // With constant number of blocks
 __global__ void ComputeOrientationsCONST(hipTextureObject_t texObj, SiftPoint *d_Sift, int octave)
@@ -974,13 +974,13 @@ __global__ void ComputeOrientationsCONST(hipTextureObject_t texObj, SiftPoint *d
   __shared__ float hist[64];
   __shared__ float gauss[11];
   const int tx = threadIdx.x;
-  
+
   int fstPts = min(d_PointCounter[2*octave-1], d_MaxNumPoints);
-  int totPts = min(d_PointCounter[2*octave+0], d_MaxNumPoints);  
+  int totPts = min(d_PointCounter[2*octave+0], d_MaxNumPoints);
   for (int bx = blockIdx.x + fstPts; bx < totPts; bx += gridDim.x) {
- 
+
     float i2sigma2 = -1.0f/(2.0f*1.5f*1.5f*d_Sift[bx].scale*d_Sift[bx].scale);
-    if (tx<11) 
+    if (tx<11)
       gauss[tx] = exp(i2sigma2*(tx-5)*(tx-5));
     if (tx<64)
       hist[tx] = 0.0f;
@@ -992,8 +992,8 @@ __global__ void ComputeOrientationsCONST(hipTextureObject_t texObj, SiftPoint *d
     float xf = xp + xd;
     float yf = yp + yd;
     if (yd<11) {
-      float dx = tex2D<float>(texObj, xf+1.0, yf) - tex2D<float>(texObj, xf-1.0, yf); 
-      float dy = tex2D<float>(texObj, xf, yf+1.0) - tex2D<float>(texObj, xf, yf-1.0); 
+      float dx = tex2D<float>(texObj, xf+1.0, yf) - tex2D<float>(texObj, xf-1.0, yf);
+      float dy = tex2D<float>(texObj, xf, yf+1.0) - tex2D<float>(texObj, xf, yf-1.0);
       int bin = 16.0f*atan2f(dy, dx)/3.1416f + 16.5f;
       if (bin>31)
 	bin = 0;
@@ -1035,7 +1035,7 @@ __global__ void ComputeOrientationsCONST(hipTextureObject_t texObj, SiftPoint *d
       float val2 = hist[32+((i1+31)&31)];
       float peak = i1 + 0.5f*(val1-val2) / (2.0f*maxval1-val1-val2);
       d_Sift[bx].orientation = 11.25f*(peak<0.0f ? peak+32.0f : peak);
-      atomicMax(&d_PointCounter[2*octave+1], d_PointCounter[2*octave+0]); 
+      atomicMax(&d_PointCounter[2*octave+1], d_PointCounter[2*octave+0]);
       if (maxval2>0.8f*maxval1 && true) {
 	float val1 = hist[32+((i2+1)&31)];
 	float val2 = hist[32+((i2+31)&31)];
@@ -1054,7 +1054,7 @@ __global__ void ComputeOrientationsCONST(hipTextureObject_t texObj, SiftPoint *d
     }
     __syncthreads();
   }
-} 
+}
 
 // With constant number of blocks
 __global__ void OrientAndExtractCONST(hipTextureObject_t texObj, SiftPoint *d_Sift, float subsampling, int octave)
@@ -1063,13 +1063,13 @@ __global__ void OrientAndExtractCONST(hipTextureObject_t texObj, SiftPoint *d_Si
   __shared__ float gauss[11];
   __shared__ unsigned int idx; //%%%%
   const int tx = threadIdx.x;
-  
+
   int fstPts = min(d_PointCounter[2*octave-1], d_MaxNumPoints);
-  int totPts = min(d_PointCounter[2*octave+0], d_MaxNumPoints);  
+  int totPts = min(d_PointCounter[2*octave+0], d_MaxNumPoints);
   for (int bx = blockIdx.x + fstPts; bx < totPts; bx += gridDim.x) {
- 
+
     float i2sigma2 = -1.0f/(4.5f*d_Sift[bx].scale*d_Sift[bx].scale);
-    if (tx<11) 
+    if (tx<11)
       gauss[tx] = exp(i2sigma2*(tx-5)*(tx-5));
     if (tx<64)
       hist[tx] = 0.0f;
@@ -1081,8 +1081,8 @@ __global__ void OrientAndExtractCONST(hipTextureObject_t texObj, SiftPoint *d_Si
     float xf = xp + xd;
     float yf = yp + yd;
     if (yd<11) {
-      float dx = tex2D<float>(texObj, xf+1.0, yf) - tex2D<float>(texObj, xf-1.0, yf); 
-      float dy = tex2D<float>(texObj, xf, yf+1.0) - tex2D<float>(texObj, xf, yf-1.0); 
+      float dx = tex2D<float>(texObj, xf+1.0, yf) - tex2D<float>(texObj, xf-1.0, yf);
+      float dy = tex2D<float>(texObj, xf, yf+1.0) - tex2D<float>(texObj, xf, yf-1.0);
       int bin = 16.0f*atan2f(dy, dx)/3.1416f + 16.5f;
       if (bin>31)
 	bin = 0;
@@ -1125,7 +1125,7 @@ __global__ void OrientAndExtractCONST(hipTextureObject_t texObj, SiftPoint *d_Si
       float peak = i1 + 0.5f*(val1-val2) / (2.0f*maxval1-val1-val2);
       d_Sift[bx].orientation = 11.25f*(peak<0.0f ? peak+32.0f : peak);
       idx = 0xffffffff; //%%%%
-      atomicMax(&d_PointCounter[2*octave+1], d_PointCounter[2*octave+0]); 
+      atomicMax(&d_PointCounter[2*octave+1], d_PointCounter[2*octave+0]);
       if (maxval2>0.8f*maxval1) {
 	float val1 = hist[32+((i2+1)&31)];
 	float val2 = hist[32+((i2+31)&31)];
@@ -1147,13 +1147,13 @@ __global__ void OrientAndExtractCONST(hipTextureObject_t texObj, SiftPoint *d_Si
     if (idx<d_MaxNumPoints) //%%%%
       ExtractSiftDescriptor(texObj, d_Sift, subsampling, octave, idx); //%%%%
   }
-} 
+}
 
 
 ///////////////////////////////////////////////////////////////////////////////
 // Subtract two images (multi-scale version)
 ///////////////////////////////////////////////////////////////////////////////
-  
+
 __global__ void FindPointsMultiTest(float *d_Data0, SiftPoint *d_Sift, int width, int pitch, int height, float subsampling, float lowestScale, float thresh, float factor, float edgeLimit, int octave)
 {
   #define MEMWID (MINMAX_W + 2)
@@ -1161,19 +1161,19 @@ __global__ void FindPointsMultiTest(float *d_Data0, SiftPoint *d_Sift, int width
   __shared__ unsigned short points[3*MEMWID];
 
   if (blockIdx.x==0 && blockIdx.y==0 && threadIdx.x==0 && threadIdx.y==0) {
-    atomicMax(&d_PointCounter[2*octave+0], d_PointCounter[2*octave-1]); 
+    atomicMax(&d_PointCounter[2*octave+0], d_PointCounter[2*octave-1]);
     atomicMax(&d_PointCounter[2*octave+1], d_PointCounter[2*octave-1]);
   }
   int tx = threadIdx.x;
   int ty = threadIdx.y;
   if (tx==0 && ty==0)
-    cnt = 0; 
+    cnt = 0;
   __syncthreads();
 
   int ypos = MINMAX_H*blockIdx.y + ty;
   if (ypos>=height)
     return;
-  int block = blockIdx.x/NUM_SCALES; 
+  int block = blockIdx.x/NUM_SCALES;
   int scale = blockIdx.x - NUM_SCALES*block;
   int minx = block*MINMAX_W;
   int maxx = min(minx + MINMAX_W, width);
@@ -1187,7 +1187,7 @@ __global__ void FindPointsMultiTest(float *d_Data0, SiftPoint *d_Sift, int width
   maxv = fmaxf(maxv, ShiftDown(maxv, 4, MINMAX_W));
   maxv = fmaxf(maxv, ShiftDown(maxv, 2, MINMAX_W));
   maxv = fmaxf(maxv, ShiftDown(maxv, 1, MINMAX_W));
-    
+
   if (Shuffle(maxv, 0)>thresh) {
     int yptr1 = ptr + ypos*pitch;
     int yptr0 = ptr + max(0,ypos-1)*pitch;
@@ -1197,35 +1197,35 @@ __global__ void FindPointsMultiTest(float *d_Data0, SiftPoint *d_Sift, int width
     float d22 = d_Data0[yptr2 + 1*size];
     float d31 = d_Data0[yptr1 + 2*size];
     float d11 = d_Data0[yptr1];
-    
+
     float d10 = d_Data0[yptr0];
     float d12 = d_Data0[yptr2];
     float ymin1 = fminf(fminf(d10, d11), d12);
     float ymax1 = fmaxf(fmaxf(d10, d11), d12);
     float d30 = d_Data0[yptr0 + 2*size];
-    float d32 = d_Data0[yptr2 + 2*size]; 
+    float d32 = d_Data0[yptr2 + 2*size];
     float ymin3 = fminf(fminf(d30, d31), d32);
     float ymax3 = fmaxf(fmaxf(d30, d31), d32);
     float ymin2 = fminf(fminf(ymin1, fminf(fminf(d20, d22), d21)), ymin3);
     float ymax2 = fmaxf(fmaxf(ymax1, fmaxf(fmaxf(d20, d22), d21)), ymax3);
-    
+
     float nmin2 = fminf(ShiftUp(ymin2, 1), ShiftDown(ymin2, 1));
     float nmax2 = fmaxf(ShiftUp(ymax2, 1), ShiftDown(ymax2, 1));
     if (tx>0 && tx<MINMAX_W+1 && xpos<=maxx) {
       if (d21<-thresh) {
 	float minv = fminf(fminf(nmin2, ymin1), ymin3);
 	minv = fminf(fminf(minv, d20), d22);
-	if (d21<minv) { 
+	if (d21<minv) {
 	  int pos = atomicInc(&cnt, MEMWID-1);
 	  points[3*pos+0] = xpos - 1;
 	  points[3*pos+1] = ypos;
 	  points[3*pos+2] = scale;
 	}
-      } 
+      }
       if (d21>thresh) {
 	float maxv = fmaxf(fmaxf(nmax2, ymax1), ymax3);
 	maxv = fmaxf(fmaxf(maxv, d20), d22);
-	if (d21>maxv) { 
+	if (d21>maxv) {
 	  int pos = atomicInc(&cnt, MEMWID-1);
 	  points[3*pos+0] = xpos - 1;
 	  points[3*pos+1] = ypos;
@@ -1250,15 +1250,15 @@ __global__ void FindPointsMultiTest(float *d_Data0, SiftPoint *d_Sift, int width
     if (tra*tra<edgeLimit*det) {
       float edge = __fdividef(tra*tra, det);
       float dx = 0.5f*(data1[1] - data1[-1]);
-      float dy = 0.5f*(data1[pitch] - data1[-pitch]); 
+      float dy = 0.5f*(data1[pitch] - data1[-pitch]);
       float *data0 = d_Data0 + ptr - height*pitch;
       float *data2 = d_Data0 + ptr + height*pitch;
-      float ds = 0.5f*(data0[0] - data2[0]); 
+      float ds = 0.5f*(data0[0] - data2[0]);
       float dss = 2.0f*val - data2[0] - data0[0];
       float dxs = 0.25f*(data2[1] + data0[-1] - data0[1] - data2[-1]);
       float dys = 0.25f*(data2[pitch] + data0[-pitch] - data2[-pitch] - data0[pitch]);
       float idxx = dyy*dss - dys*dys;
-      float idxy = dys*dxs - dxy*dss;   
+      float idxy = dys*dxs - dxy*dss;
       float idxs = dxy*dys - dyy*dxs;
       float idet = __fdividef(1.0f, idxx*dxx + idxy*dxy + idxs*dxs);
       float idyy = dxx*dss - dxs*dxs;
@@ -1293,13 +1293,13 @@ __global__ void FindPointsMultiNew(float *d_Data0, SiftPoint *d_Sift, int width,
 {
   #define MEMWID (MINMAX_W + 2)
   __shared__ unsigned short points[2*MEMWID];
-  
+
   if (blockIdx.x==0 && blockIdx.y==0 && threadIdx.x==0) {
     atomicMax(&d_PointCounter[2*octave+0], d_PointCounter[2*octave-1]);
     atomicMax(&d_PointCounter[2*octave+1], d_PointCounter[2*octave-1]);
   }
   int tx = threadIdx.x;
-  int block = blockIdx.x/NUM_SCALES; 
+  int block = blockIdx.x/NUM_SCALES;
   int scale = blockIdx.x - NUM_SCALES*block;
   int minx = block*MINMAX_W;
   int maxx = min(minx + MINMAX_W, width);
@@ -1319,7 +1319,7 @@ __global__ void FindPointsMultiNew(float *d_Data0, SiftPoint *d_Sift, int width,
   if (!__any_sync(0xffffffffULL, maxv>thresh))
     return;
   //if (tx==0) printf("XXX2\n");
-  
+
   int ptbits = 0;
   for (int y=0;y<yloops;y++) {
 
@@ -1327,37 +1327,37 @@ __global__ void FindPointsMultiNew(float *d_Data0, SiftPoint *d_Sift, int width,
     int yptr1 = ptr + ypos*pitch;
     float d11 = d_Data0[yptr1 + 1*size];
     if (__any_sync(0xffffffffULL, fabs(d11)>thresh)) {
-    
+
       int yptr0 = ptr + max(0,ypos-1)*pitch;
       int yptr2 = ptr + min(height-1,ypos+1)*pitch;
       float d01 = d_Data0[yptr1];
       float d10 = d_Data0[yptr0 + 1*size];
       float d12 = d_Data0[yptr2 + 1*size];
       float d21 = d_Data0[yptr1 + 2*size];
-      
+
       float d00 = d_Data0[yptr0];
       float d02 = d_Data0[yptr2];
       float ymin1 = fminf(fminf(d00, d01), d02);
       float ymax1 = fmaxf(fmaxf(d00, d01), d02);
       float d20 = d_Data0[yptr0 + 2*size];
-      float d22 = d_Data0[yptr2 + 2*size]; 
+      float d22 = d_Data0[yptr2 + 2*size];
       float ymin3 = fminf(fminf(d20, d21), d22);
       float ymax3 = fmaxf(fmaxf(d20, d21), d22);
       float ymin2 = fminf(fminf(ymin1, fminf(fminf(d10, d12), d11)), ymin3);
       float ymax2 = fmaxf(fmaxf(ymax1, fmaxf(fmaxf(d10, d12), d11)), ymax3);
-      
+
       float nmin2 = fminf(ShiftUp(ymin2, 1), ShiftDown(ymin2, 1));
       float nmax2 = fmaxf(ShiftUp(ymax2, 1), ShiftDown(ymax2, 1));
       float minv = fminf(fminf(nmin2, ymin1), ymin3);
       minv = fminf(fminf(minv, d10), d12);
       float maxv = fmaxf(fmaxf(nmax2, ymax1), ymax3);
       maxv = fmaxf(fmaxf(maxv, d10), d12);
-      
-      if (tx>0 && tx<MINMAX_W+1 && xpos<=maxx) 
+
+      if (tx>0 && tx<MINMAX_W+1 && xpos<=maxx)
 	ptbits |= ((d11 < fminf(-thresh, minv)) | (d11 > fmaxf(thresh, maxv))) << y;
     }
   }
-  
+
   unsigned int totbits = __popc(ptbits);
   unsigned int numbits = totbits;
   for (int d=1;d<32;d<<=1) {
@@ -1373,7 +1373,7 @@ __global__ void FindPointsMultiNew(float *d_Data0, SiftPoint *d_Sift, int width,
       points[2*pos + 1] = ypos;
       pos ++;
     }
-  } 
+  }
 
   totbits = Shuffle(totbits, 31);
   if (tx<totbits) {
@@ -1390,15 +1390,15 @@ __global__ void FindPointsMultiNew(float *d_Data0, SiftPoint *d_Sift, int width,
     if (tra*tra<edgeLimit*det) {
       float edge = __fdividef(tra*tra, det);
       float dx = 0.5f*(data1[1] - data1[-1]);
-      float dy = 0.5f*(data1[pitch] - data1[-pitch]); 
+      float dy = 0.5f*(data1[pitch] - data1[-pitch]);
       float *data0 = d_Data0 + ptr - height*pitch;
       float *data2 = d_Data0 + ptr + height*pitch;
-      float ds = 0.5f*(data0[0] - data2[0]); 
+      float ds = 0.5f*(data0[0] - data2[0]);
       float dss = 2.0f*val - data2[0] - data0[0];
       float dxs = 0.25f*(data2[1] + data0[-1] - data0[1] - data2[-1]);
       float dys = 0.25f*(data2[pitch] + data0[-pitch] - data2[-pitch] - data0[pitch]);
       float idxx = dyy*dss - dys*dys;
-      float idxy = dys*dxs - dxy*dss;   
+      float idxy = dys*dxs - dxy*dss;
       float idxs = dxy*dys - dyy*dxs;
       float idet = __fdividef(1.0f, idxx*dxx + idxy*dxy + idxs*dxs);
       float idyy = dxx*dss - dxs*dxs;
@@ -1416,7 +1416,7 @@ __global__ void FindPointsMultiNew(float *d_Data0, SiftPoint *d_Sift, int width,
       int maxPts = d_MaxNumPoints;
       float sc = powf(2.0f, (float)scale/NUM_SCALES) * exp2f(pds*factor);
       if (sc>=lowestScale) {
-	atomicMax(&d_PointCounter[2*octave+0], d_PointCounter[2*octave-1]); 
+	atomicMax(&d_PointCounter[2*octave+0], d_PointCounter[2*octave-1]);
 	unsigned int idx = atomicInc(&d_PointCounter[2*octave+0], 0x7fffffff);
 	idx = (idx>=maxPts ? maxPts-1 : idx);
 	d_Sift[idx].xpos = xpos + pdx;
@@ -1441,7 +1441,7 @@ __global__ void FindPointsMulti(float *d_Data0, SiftPoint *d_Sift, int width, in
     atomicMax(&d_PointCounter[2*octave+1], d_PointCounter[2*octave-1]);
   }
   int tx = threadIdx.x;
-  int block = blockIdx.x/NUM_SCALES; 
+  int block = blockIdx.x/NUM_SCALES;
   int scale = blockIdx.x - NUM_SCALES*block;
   int minx = block*MINMAX_W;
   int maxx = min(minx + MINMAX_W, width);
@@ -1464,9 +1464,9 @@ __global__ void FindPointsMulti(float *d_Data0, SiftPoint *d_Sift, int width, in
   maxv = fmaxf(maxv, ShiftDown(maxv, 1, MINMAX_W));
   if (Shuffle(maxv, 0)<=thresh)
     return;
-  
+
   if (tx==0)
-    cnt = 0; 
+    cnt = 0;
   __syncthreads();
 
   for (int y=0;y<yloops;y++) {
@@ -1480,35 +1480,35 @@ __global__ void FindPointsMulti(float *d_Data0, SiftPoint *d_Sift, int width, in
     float d22 = d_Data0[yptr2 + 1*size];
     float d31 = d_Data0[yptr1 + 2*size];
     float d11 = d_Data0[yptr1];
-    
+
     float d10 = d_Data0[yptr0];
     float d12 = d_Data0[yptr2];
     float ymin1 = fminf(fminf(d10, d11), d12);
     float ymax1 = fmaxf(fmaxf(d10, d11), d12);
     float d30 = d_Data0[yptr0 + 2*size];
-    float d32 = d_Data0[yptr2 + 2*size]; 
+    float d32 = d_Data0[yptr2 + 2*size];
     float ymin3 = fminf(fminf(d30, d31), d32);
     float ymax3 = fmaxf(fmaxf(d30, d31), d32);
     float ymin2 = fminf(fminf(ymin1, fminf(fminf(d20, d22), d21)), ymin3);
     float ymax2 = fmaxf(fmaxf(ymax1, fmaxf(fmaxf(d20, d22), d21)), ymax3);
-    
+
     float nmin2 = fminf(ShiftUp(ymin2, 1), ShiftDown(ymin2, 1));
     float nmax2 = fmaxf(ShiftUp(ymax2, 1), ShiftDown(ymax2, 1));
     if (tx>0 && tx<MINMAX_W+1 && xpos<=maxx) {
       if (d21<-thresh) {
 	float minv = fminf(fminf(nmin2, ymin1), ymin3);
 	minv = fminf(fminf(minv, d20), d22);
-	if (d21<minv) { 
+	if (d21<minv) {
 	  int pos = atomicInc(&cnt, MEMWID-1);
 	  points[3*pos+0] = xpos - 1;
 	  points[3*pos+1] = ypos;
 	  points[3*pos+2] = scale;
 	}
-      } 
+      }
       if (d21>thresh) {
 	float maxv = fmaxf(fmaxf(nmax2, ymax1), ymax3);
 	maxv = fmaxf(fmaxf(maxv, d20), d22);
-	if (d21>maxv) { 
+	if (d21>maxv) {
 	  int pos = atomicInc(&cnt, MEMWID-1);
 	  points[3*pos+0] = xpos - 1;
 	  points[3*pos+1] = ypos;
@@ -1532,15 +1532,15 @@ __global__ void FindPointsMulti(float *d_Data0, SiftPoint *d_Sift, int width, in
     if (tra*tra<edgeLimit*det) {
       float edge = __fdividef(tra*tra, det);
       float dx = 0.5f*(data1[1] - data1[-1]);
-      float dy = 0.5f*(data1[pitch] - data1[-pitch]); 
+      float dy = 0.5f*(data1[pitch] - data1[-pitch]);
       float *data0 = d_Data0 + ptr - height*pitch;
       float *data2 = d_Data0 + ptr + height*pitch;
-      float ds = 0.5f*(data0[0] - data2[0]); 
+      float ds = 0.5f*(data0[0] - data2[0]);
       float dss = 2.0f*val - data2[0] - data0[0];
       float dxs = 0.25f*(data2[1] + data0[-1] - data0[1] - data2[-1]);
       float dys = 0.25f*(data2[pitch] + data0[-pitch] - data2[-pitch] - data0[pitch]);
       float idxx = dyy*dss - dys*dys;
-      float idxy = dys*dxs - dxy*dss;   
+      float idxy = dys*dxs - dxy*dss;
       float idxs = dxy*dys - dyy*dxs;
       float idet = __fdividef(1.0f, idxx*dxx + idxy*dxy + idxs*dxs);
       float idyy = dxx*dss - dxs*dxs;
@@ -1558,7 +1558,7 @@ __global__ void FindPointsMulti(float *d_Data0, SiftPoint *d_Sift, int width, in
       int maxPts = d_MaxNumPoints;
       float sc = powf(2.0f, (float)scale/NUM_SCALES) * exp2f(pds*factor);
       if (sc>=lowestScale) {
-	atomicMax(&d_PointCounter[2*octave+0], d_PointCounter[2*octave-1]); 
+	atomicMax(&d_PointCounter[2*octave+0], d_PointCounter[2*octave-1]);
 	unsigned int idx = atomicInc(&d_PointCounter[2*octave+0], 0x7fffffff);
 	idx = (idx>=maxPts ? maxPts-1 : idx);
 	d_Sift[idx].xpos = xpos + pdx;
@@ -1582,11 +1582,11 @@ __global__ void FindPointsMultiOld(float *d_Data0, SiftPoint *d_Sift, int width,
   __shared__ unsigned short points[3*MEMWID];
 
   if (blockIdx.x==0 && blockIdx.y==0 && threadIdx.x==0) {
-    atomicMax(&d_PointCounter[2*octave+0], d_PointCounter[2*octave-1]); 
+    atomicMax(&d_PointCounter[2*octave+0], d_PointCounter[2*octave-1]);
     atomicMax(&d_PointCounter[2*octave+1], d_PointCounter[2*octave-1]);
   }
   int tx = threadIdx.x;
-  int block = blockIdx.x/NUM_SCALES; 
+  int block = blockIdx.x/NUM_SCALES;
   int scale = blockIdx.x - NUM_SCALES*block;
   int minx = block*MINMAX_W;
   int maxx = min(minx + MINMAX_W, width);
@@ -1609,9 +1609,9 @@ __global__ void FindPointsMultiOld(float *d_Data0, SiftPoint *d_Sift, int width,
   maxv = fmaxf(maxv, ShiftDown(maxv, 1, MINMAX_W));
   if (Shuffle(maxv, 0)<=thresh)
     return;
-  
+
   if (tx==0)
-    cnt = 0; 
+    cnt = 0;
   __syncthreads();
 
   for (int y=0;y<yloops;y++) {
@@ -1631,29 +1631,29 @@ __global__ void FindPointsMultiOld(float *d_Data0, SiftPoint *d_Sift, int width,
     ymin1[tx] = fminf(fminf(d10, d11), d12);
     ymax1[tx] = fmaxf(fmaxf(d10, d11), d12);
     float d30 = d_Data0[yptr0 + 2*size];
-    float d32 = d_Data0[yptr2 + 2*size]; 
+    float d32 = d_Data0[yptr2 + 2*size];
     ymin3[tx] = fminf(fminf(d30, d31), d32);
     ymax3[tx] = fmaxf(fmaxf(d30, d31), d32);
     ymin2[tx] = fminf(fminf(ymin1[tx], fminf(fminf(d20, d22), d21)), ymin3[tx]);
     ymax2[tx] = fmaxf(fmaxf(ymax1[tx], fmaxf(fmaxf(d20, d22), d21)), ymax3[tx]);
-    
-    __syncthreads(); 
+
+    __syncthreads();
 
     if (tx>0 && tx<MINMAX_W+1 && xpos<=maxx) {
       if (d21<-thresh) {
 	float minv = fminf(fminf(fminf(ymin2[tx-1], ymin2[tx+1]), ymin1[tx]), ymin3[tx]);
 	minv = fminf(fminf(minv, d20), d22);
-	if (d21<minv) { 
+	if (d21<minv) {
 	  int pos = atomicInc(&cnt, MEMWID-1);
 	  points[3*pos+0] = xpos - 1;
 	  points[3*pos+1] = ypos;
 	  points[3*pos+2] = scale;
 	}
-      } 
+      }
       if (d21>thresh) {
 	float maxv = fmaxf(fmaxf(fmaxf(ymax2[tx-1], ymax2[tx+1]), ymax1[tx]), ymax3[tx]);
 	maxv = fmaxf(fmaxf(maxv, d20), d22);
-	if (d21>maxv) { 
+	if (d21>maxv) {
 	  int pos = atomicInc(&cnt, MEMWID-1);
 	  points[3*pos+0] = xpos - 1;
 	  points[3*pos+1] = ypos;
@@ -1678,15 +1678,15 @@ __global__ void FindPointsMultiOld(float *d_Data0, SiftPoint *d_Sift, int width,
     if (tra*tra<edgeLimit*det) {
       float edge = __fdividef(tra*tra, det);
       float dx = 0.5f*(data1[1] - data1[-1]);
-      float dy = 0.5f*(data1[pitch] - data1[-pitch]); 
+      float dy = 0.5f*(data1[pitch] - data1[-pitch]);
       float *data0 = d_Data0 + ptr - height*pitch;
       float *data2 = d_Data0 + ptr + height*pitch;
-      float ds = 0.5f*(data0[0] - data2[0]); 
+      float ds = 0.5f*(data0[0] - data2[0]);
       float dss = 2.0f*val - data2[0] - data0[0];
       float dxs = 0.25f*(data2[1] + data0[-1] - data0[1] - data2[-1]);
       float dys = 0.25f*(data2[pitch] + data0[-pitch] - data2[-pitch] - data0[pitch]);
       float idxx = dyy*dss - dys*dys;
-      float idxy = dys*dxs - dxy*dss;   
+      float idxy = dys*dxs - dxy*dss;
       float idxs = dxy*dys - dyy*dxs;
       float idet = __fdividef(1.0f, idxx*dxx + idxy*dxy + idxs*dxs);
       float idyy = dxx*dss - dxs*dxs;
@@ -1727,25 +1727,25 @@ __global__ void LaplaceMultiTex(hipTextureObject_t texObj, float *d_Result, int 
   const int yp = blockIdx.y;
   const int scale = threadIdx.y;
   float *kernel = d_LaplaceKernel + octave*12*16 + scale*16;
-  float *sdata1 = data1 + (LAPLACE_W + 2*LAPLACE_R)*scale; 
+  float *sdata1 = data1 + (LAPLACE_W + 2*LAPLACE_R)*scale;
   float x = xp-3.5;
   float y = yp+0.5;
-  sdata1[tx] = kernel[0]*tex2D<float>(texObj, x, y) + 
-    kernel[1]*(tex2D<float>(texObj, x, y-1.0) + tex2D<float>(texObj, x, y+1.0)) + 
-    kernel[2]*(tex2D<float>(texObj, x, y-2.0) + tex2D<float>(texObj, x, y+2.0)) + 
-    kernel[3]*(tex2D<float>(texObj, x, y-3.0) + tex2D<float>(texObj, x, y+3.0)) + 
+  sdata1[tx] = kernel[0]*tex2D<float>(texObj, x, y) +
+    kernel[1]*(tex2D<float>(texObj, x, y-1.0) + tex2D<float>(texObj, x, y+1.0)) +
+    kernel[2]*(tex2D<float>(texObj, x, y-2.0) + tex2D<float>(texObj, x, y+2.0)) +
+    kernel[3]*(tex2D<float>(texObj, x, y-3.0) + tex2D<float>(texObj, x, y+3.0)) +
     kernel[4]*(tex2D<float>(texObj, x, y-4.0) + tex2D<float>(texObj, x, y+4.0));
   __syncthreads();
-  float *sdata2 = data2 + LAPLACE_W*scale; 
+  float *sdata2 = data2 + LAPLACE_W*scale;
   if (tx<LAPLACE_W) {
-    sdata2[tx] = kernel[0]*sdata1[tx+4] + 
-      kernel[1]*(sdata1[tx+3] + sdata1[tx+5]) + 
-      kernel[2]*(sdata1[tx+2] + sdata1[tx+6]) + 
-      kernel[3]*(sdata1[tx+1] + sdata1[tx+7]) + 
+    sdata2[tx] = kernel[0]*sdata1[tx+4] +
+      kernel[1]*(sdata1[tx+3] + sdata1[tx+5]) +
+      kernel[2]*(sdata1[tx+2] + sdata1[tx+6]) +
+      kernel[3]*(sdata1[tx+1] + sdata1[tx+7]) +
       kernel[4]*(sdata1[tx+0] + sdata1[tx+8]);
   }
-  __syncthreads(); 
-  if (tx<LAPLACE_W && scale<LAPLACE_S-1 && xp<width) 
+  __syncthreads();
+  if (tx<LAPLACE_W && scale<LAPLACE_S-1 && xp<width)
     d_Result[scale*height*pitch + yp*pitch + xp] = sdata2[tx] - sdata2[tx+LAPLACE_W];
 }
 
@@ -1762,12 +1762,12 @@ __global__ void LaplaceMultiMem(float *d_Image, float *d_Result, int width, int 
     for (int i=0;i<=2*LAPLACE_R;i++)
       temp[i] = data[max(0, min(yp + i - LAPLACE_R, height - 1))*pitch];
     for (int scale=0;scale<LAPLACE_S;scale++) {
-      float *buf = buff + (LAPLACE_W + 2*LAPLACE_R)*scale; 
-      float *kernel = d_LaplaceKernel + octave*12*16 + scale*16; 
+      float *buf = buff + (LAPLACE_W + 2*LAPLACE_R)*scale;
+      float *kernel = d_LaplaceKernel + octave*12*16 + scale*16;
       for (int i=0;i<=LAPLACE_R;i++)
 	kern[scale][i] = kernel[i];
       float sum = kern[scale][0]*temp[LAPLACE_R];
-#pragma unroll      
+#pragma unroll
       for (int j=1;j<=LAPLACE_R;j++)
 	sum += kern[scale][j]*(temp[LAPLACE_R - j] + temp[LAPLACE_R + j]);
       buf[tx] = sum;
@@ -1779,13 +1779,13 @@ __global__ void LaplaceMultiMem(float *d_Image, float *d_Result, int width, int 
     float oldRes = kern[scale][0]*buff[tx + LAPLACE_R];
 #pragma unroll
     for (int j=1;j<=LAPLACE_R;j++)
-      oldRes += kern[scale][j]*(buff[tx + LAPLACE_R - j] + buff[tx + LAPLACE_R + j]); 
+      oldRes += kern[scale][j]*(buff[tx + LAPLACE_R - j] + buff[tx + LAPLACE_R + j]);
     for (int scale=1;scale<LAPLACE_S;scale++) {
-      float *buf = buff + (LAPLACE_W + 2*LAPLACE_R)*scale; 
+      float *buf = buff + (LAPLACE_W + 2*LAPLACE_R)*scale;
       float res = kern[scale][0]*buf[tx + LAPLACE_R];
 #pragma unroll
       for (int j=1;j<=LAPLACE_R;j++)
-	res += kern[scale][j]*(buf[tx + LAPLACE_R - j] + buf[tx + LAPLACE_R + j]); 
+	res += kern[scale][j]*(buf[tx + LAPLACE_R - j] + buf[tx + LAPLACE_R + j]);
       d_Result[(scale-1)*height*pitch + yp*pitch + xp] = res - oldRes;
       oldRes = res;
     }
@@ -1801,19 +1801,19 @@ __global__ void LaplaceMultiMemWide(float *d_Image, float *d_Result, int width, 
   const int yp = blockIdx.y;
   float kern[LAPLACE_S][LAPLACE_R+1];
   float *data = d_Image + max(min(xp - 4, width-1), 0);
-  float temp[9]; 
+  float temp[9];
   if (xp<(width + 2*LAPLACE_R)) {
     for (int i=0;i<4;i++)
       temp[i] = data[max(0, min(yp+i-4, height-1))*pitch];
     for (int i=4;i<8+1;i++)
       temp[i] = data[min(yp+i-4, height-1)*pitch];
     for (int scale=0;scale<LAPLACE_S;scale++) {
-      float *kernel = d_LaplaceKernel + octave*12*16 + scale*16; 
+      float *kernel = d_LaplaceKernel + octave*12*16 + scale*16;
       for (int i=0;i<=LAPLACE_R;i++)
 	kern[scale][i] = kernel[LAPLACE_R - i];
-      float *buf = buff + (LAPLACE_W + 2*LAPLACE_R)*scale; 
+      float *buf = buff + (LAPLACE_W + 2*LAPLACE_R)*scale;
       buf[tx] = kern[scale][4]*temp[4] +
-	kern[scale][3]*(temp[3] + temp[5]) + kern[scale][2]*(temp[2] + temp[6]) + 
+	kern[scale][3]*(temp[3] + temp[5]) + kern[scale][2]*(temp[2] + temp[6]) +
 	kern[scale][1]*(temp[1] + temp[7]) + kern[scale][0]*(temp[0] + temp[8]);
     }
   }
@@ -1832,7 +1832,7 @@ __global__ void LaplaceMultiMemWide(float *d_Image, float *d_Result, int width, 
     old4.w = kern[0][4]*b1.w + kern[0][3]*(b1.z + b2.x) + kern[0][2]*(b1.y + b2.y) +
       kern[0][1]*(b1.x + b2.z) + kern[0][0]*(b0.w + b2.w);
     for (int scale=1;scale<LAPLACE_S;scale++) {
-      float *buf = buff + (LAPLACE_W + 2*LAPLACE_R)*scale; 
+      float *buf = buff + (LAPLACE_W + 2*LAPLACE_R)*scale;
       float4 b0 = reinterpret_cast<float4*>(buf)[tx+0];
       float4 b1 = reinterpret_cast<float4*>(buf)[tx+1];
       float4 b2 = reinterpret_cast<float4*>(buf)[tx+2];
@@ -1866,8 +1866,8 @@ __global__ void LaplaceMultiMemTest(float *d_Image, float *d_Result, int width, 
   const int xp = blockIdx.x*LAPLACE_W + tx;
   const int yp = LAPLACE_H*blockIdx.y;
   const int scale = threadIdx.y;
-  float *kernel = d_LaplaceKernel + octave*12*16 + scale*16; 
-  float *sdata1 = data1 + (LAPLACE_W + 2*LAPLACE_R)*scale; 
+  float *kernel = d_LaplaceKernel + octave*12*16 + scale*16;
+  float *sdata1 = data1 + (LAPLACE_W + 2*LAPLACE_R)*scale;
   float *data = d_Image + max(min(xp - 4, width-1), 0);
   int h = height-1;
   float temp[8+LAPLACE_H], kern[LAPLACE_R+1];
@@ -1879,17 +1879,17 @@ __global__ void LaplaceMultiMemTest(float *d_Image, float *d_Result, int width, 
     kern[i] = kernel[LAPLACE_R - i];
   for (int j=0;j<LAPLACE_H;j++) {
     sdata1[tx] = kern[4]*temp[4+j] +
-      kern[3]*(temp[3+j] + temp[5+j]) + kern[2]*(temp[2+j] + temp[6+j]) + 
+      kern[3]*(temp[3+j] + temp[5+j]) + kern[2]*(temp[2+j] + temp[6+j]) +
       kern[1]*(temp[1+j] + temp[7+j]) + kern[0]*(temp[0+j] + temp[8+j]);
     __syncthreads();
-    float *sdata2 = data2 + LAPLACE_W*scale; 
+    float *sdata2 = data2 + LAPLACE_W*scale;
     if (tx<LAPLACE_W) {
-      sdata2[tx] = kern[4]*sdata1[tx+4] + 
-	kern[3]*(sdata1[tx+3] + sdata1[tx+5]) + kern[2]*(sdata1[tx+2] + sdata1[tx+6]) + 
+      sdata2[tx] = kern[4]*sdata1[tx+4] +
+	kern[3]*(sdata1[tx+3] + sdata1[tx+5]) + kern[2]*(sdata1[tx+2] + sdata1[tx+6]) +
 	kern[1]*(sdata1[tx+1] + sdata1[tx+7]) + kern[0]*(sdata1[tx+0] + sdata1[tx+8]);
     }
-    __syncthreads(); 
-    if (tx<LAPLACE_W && scale<LAPLACE_S-1 && xp<width && (yp+j)<height) 
+    __syncthreads();
+    if (tx<LAPLACE_W && scale<LAPLACE_S-1 && xp<width && (yp+j)<height)
       d_Result[scale*height*pitch + (yp+j)*pitch + xp] = sdata2[tx] - sdata2[tx+LAPLACE_W];
   }
 }
@@ -1902,26 +1902,26 @@ __global__ void LaplaceMultiMemOld(float *d_Image, float *d_Result, int width, i
   const int xp = blockIdx.x*LAPLACE_W + tx;
   const int yp = blockIdx.y;
   const int scale = threadIdx.y;
-  float *kernel = d_LaplaceKernel + octave*12*16 + scale*16; 
-  float *sdata1 = data1 + (LAPLACE_W + 2*LAPLACE_R)*scale; 
+  float *kernel = d_LaplaceKernel + octave*12*16 + scale*16;
+  float *sdata1 = data1 + (LAPLACE_W + 2*LAPLACE_R)*scale;
   float *data = d_Image + max(min(xp - 4, width-1), 0);
   int h = height-1;
   sdata1[tx] = kernel[0]*data[min(yp, h)*pitch] +
-    kernel[1]*(data[max(0, min(yp-1, h))*pitch] + data[min(yp+1, h)*pitch]) + 
-    kernel[2]*(data[max(0, min(yp-2, h))*pitch] + data[min(yp+2, h)*pitch]) + 
-    kernel[3]*(data[max(0, min(yp-3, h))*pitch] + data[min(yp+3, h)*pitch]) + 
+    kernel[1]*(data[max(0, min(yp-1, h))*pitch] + data[min(yp+1, h)*pitch]) +
+    kernel[2]*(data[max(0, min(yp-2, h))*pitch] + data[min(yp+2, h)*pitch]) +
+    kernel[3]*(data[max(0, min(yp-3, h))*pitch] + data[min(yp+3, h)*pitch]) +
     kernel[4]*(data[max(0, min(yp-4, h))*pitch] + data[min(yp+4, h)*pitch]);
   __syncthreads();
-  float *sdata2 = data2 + LAPLACE_W*scale; 
+  float *sdata2 = data2 + LAPLACE_W*scale;
   if (tx<LAPLACE_W) {
-    sdata2[tx] = kernel[0]*sdata1[tx+4] + 
+    sdata2[tx] = kernel[0]*sdata1[tx+4] +
       kernel[1]*(sdata1[tx+3] + sdata1[tx+5]) +
-      kernel[2]*(sdata1[tx+2] + sdata1[tx+6]) + 
+      kernel[2]*(sdata1[tx+2] + sdata1[tx+6]) +
       kernel[3]*(sdata1[tx+1] + sdata1[tx+7]) +
       kernel[4]*(sdata1[tx+0] + sdata1[tx+8]);
   }
-  __syncthreads(); 
-  if (tx<LAPLACE_W && scale<LAPLACE_S-1 && xp<width) 
+  __syncthreads();
+  if (tx<LAPLACE_W && scale<LAPLACE_S-1 && xp<width)
     d_Result[scale*height*pitch + yp*pitch + xp] = sdata2[tx] - sdata2[tx+LAPLACE_W];
 }
 
@@ -1936,22 +1936,22 @@ __global__ void LowPass(float *d_Image, float *d_Result, int width, int pitch, i
   float *data = d_Image + max(min(xp - 4, width-1), 0);
   float *buff = buffer + ty*(LOWPASS_W + 2*LOWPASS_R);
   int h = height-1;
-  if (yp<height) 
+  if (yp<height)
     buff[tx] = kernel[4]*data[min(yp, h)*pitch] +
-      kernel[3]*(data[max(0, min(yp-1, h))*pitch] + data[min(yp+1, h)*pitch]) + 
-      kernel[2]*(data[max(0, min(yp-2, h))*pitch] + data[min(yp+2, h)*pitch]) + 
-      kernel[1]*(data[max(0, min(yp-3, h))*pitch] + data[min(yp+3, h)*pitch]) + 
+      kernel[3]*(data[max(0, min(yp-1, h))*pitch] + data[min(yp+1, h)*pitch]) +
+      kernel[2]*(data[max(0, min(yp-2, h))*pitch] + data[min(yp+2, h)*pitch]) +
+      kernel[1]*(data[max(0, min(yp-3, h))*pitch] + data[min(yp+3, h)*pitch]) +
       kernel[0]*(data[max(0, min(yp-4, h))*pitch] + data[min(yp+4, h)*pitch]);
   __syncthreads();
   if (tx<LOWPASS_W && xp<width && yp<height)
-    d_Result[yp*pitch + xp] = kernel[4]*buff[tx+4] + 
-      kernel[3]*(buff[tx+3] + buff[tx+5]) + kernel[2]*(buff[tx+2] + buff[tx+6]) + 
+    d_Result[yp*pitch + xp] = kernel[4]*buff[tx+4] +
+      kernel[3]*(buff[tx+3] + buff[tx+5]) + kernel[2]*(buff[tx+2] + buff[tx+6]) +
       kernel[1]*(buff[tx+1] + buff[tx+7]) + kernel[0]*(buff[tx+0] + buff[tx+8]);
 }
 
 __global__ void LowPassBlockOld(float *d_Image, float *d_Result, int width, int pitch, int height)
 {
-  __shared__ float xrows[16][32];          
+  __shared__ float xrows[16][32];
   const int tx = threadIdx.x;
   const int ty = threadIdx.y;
   const int xp = blockIdx.x*LOWPASS_W + tx;
@@ -1985,7 +1985,7 @@ __global__ void LowPassBlockOld(float *d_Image, float *d_Result, int width, int 
 
 __global__ void LowPassBlock(float *d_Image, float *d_Result, int width, int pitch, int height)
 {
-  __shared__ float xrows[16][32];          
+  __shared__ float xrows[16][32];
   const int tx = threadIdx.x;
   const int ty = threadIdx.y;
   const int xp = blockIdx.x*LOWPASS_W + tx;

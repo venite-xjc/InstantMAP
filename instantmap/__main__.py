@@ -15,7 +15,7 @@ def configure(gpu):
     if os.getenv('SFM_BACKEND','cuda').strip().lower()=='hip':
         os.environ['HIP_VISIBLE_DEVICES']=str(gpu)
     root=Path(__file__).resolve().parents[1]
-    paths=[root,root/'runtime/fast/gpu',root/'runtime/stream',root/'runtime/fast/pydeps']
+    paths=[root,root/'runtime/fast',root/'runtime/fast/gpu',root/'runtime/stream',root/'runtime/fast/pydeps']
     if os.getenv('INSTANTGS_ROOT'):paths.append(Path(os.environ['INSTANTGS_ROOT']))
     sys.path[:0]=list(map(str,paths))
     os.environ['PYTHONPATH']=os.pathsep.join(dict.fromkeys([*map(str,paths),*os.getenv('PYTHONPATH','').split(os.pathsep)]))

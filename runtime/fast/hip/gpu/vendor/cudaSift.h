@@ -5,7 +5,7 @@
 
 typedef struct {
   float xpos;
-  float ypos;   
+  float ypos;
   float scale;
   float sharpness;
   float edgeness;

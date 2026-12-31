@@ -27,7 +27,7 @@ def load_sfm(names):
     for name in names.split():
         try:
             native_lib.library(name)
-        except (OSError, ValueError) as error:
+        except (OSError, RuntimeError, ValueError) as error:
             raise SystemExit(f"Unable to load {native_lib.BACKEND} library {name}.so\n{error}") from error
 
 

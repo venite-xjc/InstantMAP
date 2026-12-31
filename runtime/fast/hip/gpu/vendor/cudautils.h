@@ -48,13 +48,13 @@ inline bool deviceInit(int dev)
     fprintf(stderr, "CUDA error: no devices supporting CUDA.\n");
     return false;
   }
-  if (dev < 0) dev = 0;						
+  if (dev < 0) dev = 0;
   if (dev > deviceCount-1) dev = deviceCount - 1;
   hipDeviceProp_t deviceProp;
   safeCall(hipGetDeviceProperties(&deviceProp, dev));
   if (deviceProp.major < 1) {
     fprintf(stderr, "error: device does not support CUDA.\n");
-    return false;					
+    return false;
   }
   safeCall(hipSetDevice(dev));
   return true;
@@ -62,20 +62,20 @@ inline bool deviceInit(int dev)
 
 class TimerGPU {
 public:
-  hipEvent_t start, stop; 
+  hipEvent_t start, stop;
   hipStream_t stream;
   TimerGPU(hipStream_t stream_ = 0) : stream(stream_) {
-    hipEventCreate(&start); 
-    hipEventCreate(&stop); 
-    hipEventRecord(start, stream); 
+    hipEventCreate(&start);
+    hipEventCreate(&stop);
+    hipEventRecord(start, stream);
   }
   ~TimerGPU() {
-    hipEventDestroy(start); 
-    hipEventDestroy(stop);  
+    hipEventDestroy(start);
+    hipEventDestroy(stop);
   }
   float read() {
-    hipEventRecord(stop, stream); 
-    hipEventSynchronize(stop); 
+    hipEventRecord(stop, stream);
+    hipEventSynchronize(stop);
     float time;
     hipEventElapsedTime(&time, start, stop);
     return time;
@@ -110,29 +110,17 @@ public:
 
 template <class T>
 __device__ __inline__ T ShiftDown(T var, unsigned int delta, int width = 32) {
-#if (HIP_VERSION >= 9000)
   return __shfl_down_sync(0xffffffffULL, var, delta, width);
-#else
-  return __shfl_down(var, delta, width);
-#endif
 }
 
 template <class T>
 __device__ __inline__ T ShiftUp(T var, unsigned int delta, int width = 32) {
-#if (HIP_VERSION >= 9000)
   return __shfl_up_sync(0xffffffffULL, var, delta, width);
-#else
-  return __shfl_up(var, delta, width);
-#endif
 }
 
 template <class T>
 __device__ __inline__ T Shuffle(T var, unsigned int lane, int width = 32) {
-#if (HIP_VERSION >= 9000)
   return __shfl_sync(0xffffffffULL, var, lane, width);
-#else
-  return __shfl(var, lane, width);
-#endif
 }
 
 

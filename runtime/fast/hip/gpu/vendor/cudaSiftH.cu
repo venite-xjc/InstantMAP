@@ -1,6 +1,6 @@
 //********************************************************//
 // CUDA SIFT extractor by Mårten Björkman aka Celebrandil //
-//********************************************************//  
+//********************************************************//
 
 #include <cstdio>
 #include <cstring>
@@ -25,7 +25,7 @@ void InitCuda(int devNum)
     return;
   }
   devNum = std::min(nDevices-1, devNum);
-  deviceInit(devNum);  
+  deviceInit(devNum);
   hipDeviceProp_t prop;
   hipGetDeviceProperties(&prop, devNum);
   printf("Device Number: %d\n", devNum);
@@ -42,7 +42,7 @@ float *AllocSiftTempMemory(int width, int height, int numOctaves, bool scaleUp)
 {
   TimerGPU timer(0);
   const int nd = NUM_SCALES + 3;
-  int w = width*(scaleUp ? 2 : 1); 
+  int w = width*(scaleUp ? 2 : 1);
   int h = height*(scaleUp ? 2 : 1);
   int p = iAlignUp(w, 128);
   int size = h*p;                 // image sizes
@@ -52,9 +52,9 @@ float *AllocSiftTempMemory(int width, int height, int numOctaves, bool scaleUp)
     h /= 2;
     int p = iAlignUp(w, 128);
     size += h*p;
-    sizeTmp += nd*h*p; 
+    sizeTmp += nd*h*p;
   }
-  float *memoryTmp = NULL; 
+  float *memoryTmp = NULL;
   size_t pitch;
   size += sizeTmp;
   safeCall(hipMallocPitch((void **)&memoryTmp, &pitch, (size_t)4096, (size+4095)/4096*sizeof(float)));
@@ -71,7 +71,7 @@ void FreeSiftTempMemory(float *memoryTmp)
     safeCall(hipFree(memoryTmp));
 }
 
-void ExtractSift(SiftData &siftData, CudaImage &img, int numOctaves, double initBlur, float thresh, float lowestScale, bool scaleUp, float *tempMemory) 
+void ExtractSift(SiftData &siftData, CudaImage &img, int numOctaves, double initBlur, float thresh, float lowestScale, bool scaleUp, float *tempMemory)
 {
   TimerGPU timer(0);
   unsigned int *d_PointCounterAddr;
@@ -91,9 +91,9 @@ void ExtractSift(SiftData &siftData, CudaImage &img, int numOctaves, double init
     h /= 2;
     int p = iAlignUp(w, 128);
     size += h*p;
-    sizeTmp += nd*h*p; 
+    sizeTmp += nd*h*p;
   }
-  float *memoryTmp = tempMemory; 
+  float *memoryTmp = tempMemory;
   size += sizeTmp;
   if (!tempMemory) {
     size_t pitch;
@@ -114,25 +114,25 @@ void ExtractSift(SiftData &siftData, CudaImage &img, int numOctaves, double init
     LowPass(lowImg, img, max(initBlur, 0.001f));
     TimerGPU timer1(0);
     ExtractSiftLoop(siftData, lowImg, numOctaves, 0.0f, thresh, lowestScale, 1.0f, memoryTmp, memorySub + height*iAlignUp(width, 128));
-    safeCall(hipMemcpy(&siftData.numPts, &d_PointCounterAddr[2*numOctaves], sizeof(int), hipMemcpyDeviceToHost)); 
+    safeCall(hipMemcpy(&siftData.numPts, &d_PointCounterAddr[2*numOctaves], sizeof(int), hipMemcpyDeviceToHost));
     siftData.numPts = (siftData.numPts<siftData.maxPts ? siftData.numPts : siftData.maxPts);
 
   } else {
     CudaImage upImg;
     upImg.Allocate(width, height, iAlignUp(width, 128), false, memoryTmp);
-    TimerGPU timer1(0); 
+    TimerGPU timer1(0);
     ScaleUp(upImg, img);
     LowPass(lowImg, upImg, max(initBlur, 0.001f));
     float kernel[8*12*16];
     PrepareLaplaceKernels(numOctaves, 0.0f, kernel);
     safeCall(hipMemcpyToSymbolAsync(d_LaplaceKernel, kernel, 8*12*16*sizeof(float), 0, hipMemcpyHostToDevice, 0));
     ExtractSiftLoop(siftData, lowImg, numOctaves, 0.0f, thresh, lowestScale*2.0f, 1.0f, memoryTmp, memorySub + height*iAlignUp(width, 128));
-    safeCall(hipMemcpy(&siftData.numPts, &d_PointCounterAddr[2*numOctaves], sizeof(int), hipMemcpyDeviceToHost)); 
+    safeCall(hipMemcpy(&siftData.numPts, &d_PointCounterAddr[2*numOctaves], sizeof(int), hipMemcpyDeviceToHost));
     siftData.numPts = (siftData.numPts<siftData.maxPts ? siftData.numPts : siftData.maxPts);
     RescalePositions(siftData, 0.5f);
 
-  } 
-  
+  }
+
   if (!tempMemory)
     safeCall(hipFree(memoryTmp));
 #ifdef MANAGEDMEM
@@ -145,7 +145,7 @@ void ExtractSift(SiftData &siftData, CudaImage &img, int numOctaves, double init
 
 }
 
-int ExtractSiftLoop(SiftData &siftData, CudaImage &img, int numOctaves, double initBlur, float thresh, float lowestScale, float subsampling, float *memoryTmp, float *memorySub) 
+int ExtractSiftLoop(SiftData &siftData, CudaImage &img, int numOctaves, double initBlur, float thresh, float lowestScale, float subsampling, float *memoryTmp, float *memorySub)
 {
 #ifdef VERBOSE
   TimerGPU timer(0);
@@ -155,7 +155,7 @@ int ExtractSiftLoop(SiftData &siftData, CudaImage &img, int numOctaves, double i
   if (numOctaves>1) {
     CudaImage subImg;
     int p = iAlignUp(w/2, 128);
-    subImg.Allocate(w/2, h/2, p, false, memorySub); 
+    subImg.Allocate(w/2, h/2, p, false, memorySub);
     ScaleDown(subImg, img, 0.5f);
     float totInitBlur = (float)sqrt(initBlur*initBlur + 0.5f*0.5f) / 2.0f;
     ExtractSiftLoop(siftData, subImg, numOctaves-1, totInitBlur, thresh, lowestScale, subsampling*2.0f, memoryTmp, memorySub + (h/2)*p);
@@ -175,15 +175,15 @@ void ExtractSiftOctave(SiftData &siftData, CudaImage &img, int octave, float thr
   unsigned int *d_PointCounterAddr;
   safeCall(hipGetSymbolAddress((void**)&d_PointCounterAddr, d_PointCounter));
   unsigned int fstPts, totPts;
-  safeCall(hipMemcpy(&fstPts, &d_PointCounterAddr[2*octave-1], sizeof(int), hipMemcpyDeviceToHost)); 
+  safeCall(hipMemcpy(&fstPts, &d_PointCounterAddr[2*octave-1], sizeof(int), hipMemcpyDeviceToHost));
   TimerGPU timer0;
 #endif
   CudaImage diffImg[nd];
-  int w = img.width; 
+  int w = img.width;
   int h = img.height;
   int p = iAlignUp(w, 128);
-  for (int i=0;i<nd-1;i++) 
-    diffImg[i].Allocate(w, h, p, false, memoryTmp + i*p*h); 
+  for (int i=0;i<nd-1;i++)
+    diffImg[i].Allocate(w, h, p, false, memoryTmp + i*p*h);
 
   // Specify texture
   struct hipResourceDesc resDesc;
@@ -192,7 +192,7 @@ void ExtractSiftOctave(SiftData &siftData, CudaImage &img, int octave, float thr
   resDesc.res.pitch2D.devPtr = img.d_data;
   resDesc.res.pitch2D.width = img.width;
   resDesc.res.pitch2D.height = img.height;
-  resDesc.res.pitch2D.pitchInBytes = img.pitch*sizeof(float);  
+  resDesc.res.pitch2D.pitchInBytes = img.pitch*sizeof(float);
   resDesc.res.pitch2D.desc = hipCreateChannelDesc<float>();
   // Specify texture object parameters
   struct hipTextureDesc texDesc;
@@ -211,16 +211,16 @@ void ExtractSiftOctave(SiftData &siftData, CudaImage &img, int octave, float thr
 #endif
   float baseBlur = pow(2.0f, -1.0f/NUM_SCALES);
   float diffScale = pow(2.0f, 1.0f/NUM_SCALES);
-  LaplaceMulti(texObj, img, diffImg, octave); 
+  LaplaceMulti(texObj, img, diffImg, octave);
   FindPointsMulti(diffImg, siftData, thresh, 10.0f, 1.0f/NUM_SCALES, lowestScale/subsampling, subsampling, octave);
 #ifdef VERBOSE
   double gpuTimeDoG = timer1.read();
   TimerGPU timer4;
 #endif
-  ComputeOrientations(texObj, img, siftData, octave); 
-  ExtractSiftDescriptors(texObj, siftData, subsampling, octave); 
-  //OrientAndExtract(texObj, siftData, subsampling, octave); 
-  
+  ComputeOrientations(texObj, img, siftData, octave);
+  ExtractSiftDescriptors(texObj, siftData, subsampling, octave);
+  //OrientAndExtract(texObj, siftData, subsampling, octave);
+
   safeCall(hipDestroyTextureObject(texObj));
 #ifdef VERBOSE
   double gpuTimeSift = timer4.read();
@@ -228,8 +228,8 @@ void ExtractSiftOctave(SiftData &siftData, CudaImage &img, int octave, float thr
   printf("GPU time : %.2f ms + %.2f ms + %.2f ms = %.2f ms\n", totTime-gpuTimeDoG-gpuTimeSift, gpuTimeDoG, gpuTimeSift, totTime);
   safeCall(hipMemcpy(&totPts, &d_PointCounterAddr[2*octave+1], sizeof(int), hipMemcpyDeviceToHost));
   totPts = (totPts<siftData.maxPts ? totPts : siftData.maxPts);
-  if (totPts>0) 
-    printf("           %.2f ms / DoG,  %.4f ms / Sift,  #Sift = %d\n", gpuTimeDoG/NUM_SCALES, gpuTimeSift/(totPts-fstPts), totPts-fstPts); 
+  if (totPts>0)
+    printf("           %.2f ms / DoG,  %.4f ms / Sift,  #Sift = %d\n", gpuTimeDoG/NUM_SCALES, gpuTimeSift/(totPts-fstPts), totPts-fstPts);
 #endif
 }
 
@@ -287,9 +287,9 @@ void PrintSiftData(SiftData &data)
     printf("score        = %.2f\n", h_data[i].score);
     float *siftData = (float*)&h_data[i].data;
     for (int j=0;j<8;j++) {
-      if (j==0) 
+      if (j==0)
 	printf("data = ");
-      else 
+      else
 	printf("       ");
       for (int k=0;k<16;k++)
 	if (siftData[j+8*k]<0.05)
@@ -318,11 +318,11 @@ double ScaleDown(CudaImage &res, CudaImage &src, float variance)
     float h_Kernel[5];
     float kernelSum = 0.0f;
     for (int j=0;j<5;j++) {
-      h_Kernel[j] = (float)expf(-(double)(j-2)*(j-2)/2.0/variance);      
+      h_Kernel[j] = (float)expf(-(double)(j-2)*(j-2)/2.0/variance);
       kernelSum += h_Kernel[j];
     }
     for (int j=0;j<5;j++)
-      h_Kernel[j] /= kernelSum;  
+      h_Kernel[j] /= kernelSum;
     safeCall(hipMemcpyToSymbol(d_ScaleDownKernel, h_Kernel, 5*sizeof(float)));
     oldVariance = variance;
   }
@@ -347,14 +347,14 @@ double ScaleUp(CudaImage &res, CudaImage &src)
   }
   dim3 blocks(iDivUp(res.width, SCALEUP_W), iDivUp(res.height, SCALEUP_H));
   dim3 threads(SCALEUP_W/2, SCALEUP_H/2);
-  ScaleUp<<<blocks, threads>>>(res.d_data, src.d_data, src.width, src.pitch, src.height, res.pitch); 
+  ScaleUp<<<blocks, threads>>>(res.d_data, src.d_data, src.width, src.pitch, src.height, res.pitch);
   checkMsg("ScaleUp() execution failed\n");
   return 0.0;
-}   
+}
 
 double ComputeOrientations(hipTextureObject_t texObj, CudaImage &src, SiftData &siftData, int octave)
 {
-  dim3 blocks(512); 
+  dim3 blocks(512);
 #ifdef MANAGEDMEM
   ComputeOrientationsCONST<<<blocks, threads>>>(texObj, siftData.m_data, octave);
 #else
@@ -362,7 +362,7 @@ double ComputeOrientations(hipTextureObject_t texObj, CudaImage &src, SiftData &
   dim3 threads(11*11);
   ComputeOrientationsCONST<<<blocks, threads>>>(texObj, siftData.d_data, octave);
 #else
-  dim3 threads(256); 
+  dim3 threads(256);
   ComputeOrientationsCONSTNew<<<blocks, threads>>>(src.d_data, src.width, src.pitch, src.height, siftData.d_data, octave);
 #endif
 #endif
@@ -372,7 +372,7 @@ double ComputeOrientations(hipTextureObject_t texObj, CudaImage &src, SiftData &
 
 double ExtractSiftDescriptors(hipTextureObject_t texObj, SiftData &siftData, float subsampling, int octave)
 {
-  dim3 blocks(512); 
+  dim3 blocks(512);
   dim3 threads(16, 8);
 #ifdef MANAGEDMEM
   ExtractSiftDescriptorsCONST<<<blocks, threads>>>(texObj, siftData.m_data, subsampling, octave);
@@ -380,12 +380,12 @@ double ExtractSiftDescriptors(hipTextureObject_t texObj, SiftData &siftData, flo
   ExtractSiftDescriptorsCONSTNew<<<blocks, threads>>>(texObj, siftData.d_data, subsampling, octave);
 #endif
   checkMsg("ExtractSiftDescriptors() execution failed\n");
-  return 0.0; 
+  return 0.0;
 }
 
 double OrientAndExtract(hipTextureObject_t texObj, SiftData &siftData, float subsampling, int octave)
 {
-  dim3 blocks(256); 
+  dim3 blocks(256);
   dim3 threads(128);
 #ifdef MANAGEDMEM
   OrientAndExtractCONST<<<blocks, threads>>>(texObj, siftData.m_data, subsampling, octave);
@@ -402,7 +402,7 @@ double RescalePositions(SiftData &siftData, float scale)
   dim3 threads(64);
   RescalePositions<<<blocks, threads>>>(siftData.d_data, siftData.numPts, scale);
   checkMsg("RescapePositions() execution failed\n");
-  return 0.0; 
+  return 0.0;
 }
 
 double LowPass(CudaImage &res, CudaImage &src, float scale)
@@ -414,26 +414,26 @@ double LowPass(CudaImage &res, CudaImage &src, float scale)
     float ivar2 = 1.0f/(2.0f*scale*scale);
     for (int j=-LOWPASS_R;j<=LOWPASS_R;j++) {
       kernel[j+LOWPASS_R] = (float)expf(-(double)j*j*ivar2);
-      kernelSum += kernel[j+LOWPASS_R]; 
+      kernelSum += kernel[j+LOWPASS_R];
     }
-    for (int j=-LOWPASS_R;j<=LOWPASS_R;j++) 
-      kernel[j+LOWPASS_R] /= kernelSum;  
+    for (int j=-LOWPASS_R;j<=LOWPASS_R;j++)
+      kernel[j+LOWPASS_R] /= kernelSum;
     safeCall(hipMemcpyToSymbol(d_LowPassKernel, kernel, (2*LOWPASS_R+1)*sizeof(float)));
     oldScale = scale;
-  }  
+  }
   int width = res.width;
   int pitch = res.pitch;
   int height = res.height;
   dim3 blocks(iDivUp(width, LOWPASS_W), iDivUp(height, LOWPASS_H));
 #if 1
-  dim3 threads(LOWPASS_W+2*LOWPASS_R, 4); 
+  dim3 threads(LOWPASS_W+2*LOWPASS_R, 4);
   LowPassBlock<<<blocks, threads>>>(src.d_data, res.d_data, width, pitch, height);
 #else
   dim3 threads(LOWPASS_W+2*LOWPASS_R, LOWPASS_H);
   LowPass<<<blocks, threads>>>(src.d_data, res.d_data, width, pitch, height);
 #endif
   checkMsg("LowPass() execution failed\n");
-  return 0.0; 
+  return 0.0;
 }
 
 //==================== Multi-scale functions ===================//
@@ -451,15 +451,15 @@ void PrepareLaplaceKernels(int numOctaves, float initBlur, float *kernel)
     float var = scale*scale - initBlur*initBlur;
     for (int j=0;j<=LAPLACE_R;j++) {
       kernel[numOctaves*12*16 + 16*i + j] = (float)expf(-(double)j*j/2.0/var);
-      kernelSum += (j==0 ? 1 : 2)*kernel[numOctaves*12*16 + 16*i + j]; 
+      kernelSum += (j==0 ? 1 : 2)*kernel[numOctaves*12*16 + 16*i + j];
     }
     for (int j=0;j<=LAPLACE_R;j++)
       kernel[numOctaves*12*16 + 16*i + j] /= kernelSum;
     scale *= diffScale;
   }
 }
- 
-double LaplaceMulti(hipTextureObject_t texObj, CudaImage &baseImage, CudaImage *results, int octave) 
+
+double LaplaceMulti(hipTextureObject_t texObj, CudaImage &baseImage, CudaImage *results, int octave)
 {
   int width = results[0].width;
   int pitch = results[0].pitch;
@@ -485,7 +485,7 @@ double LaplaceMulti(hipTextureObject_t texObj, CudaImage &baseImage, CudaImage *
   LaplaceMultiTex<<<blocks, threads>>>(texObj, results[0].d_data, width, pitch, height, octave);
 #endif
   checkMsg("LaplaceMulti() execution failed\n");
-  return 0.0; 
+  return 0.0;
 }
 
 double FindPointsMulti(CudaImage *sources, SiftData &siftData, float thresh, float edgeLimit, float factor, float lowestScale, float subsampling, int octave)
@@ -500,13 +500,13 @@ double FindPointsMulti(CudaImage *sources, SiftData &siftData, float thresh, flo
 #if 0
   dim3 blocks(iDivUp(w, MINMAX_W)*NUM_SCALES, iDivUp(h, MINMAX_H));
   dim3 threads(MINMAX_W + 2, MINMAX_H);
-  FindPointsMultiTest<<<blocks, threads>>>(sources->d_data, siftData.d_data, w, p, h, subsampling, lowestScale, thresh, factor, edgeLimit, octave); 
+  FindPointsMultiTest<<<blocks, threads>>>(sources->d_data, siftData.d_data, w, p, h, subsampling, lowestScale, thresh, factor, edgeLimit, octave);
 #endif
 #if 1
   dim3 blocks(iDivUp(w, MINMAX_W)*NUM_SCALES, iDivUp(h, MINMAX_H));
-  dim3 threads(MINMAX_W + 2); 
+  dim3 threads(MINMAX_W + 2);
 #ifdef MANAGEDMEM
-  FindPointsMulti<<<blocks, threads>>>(sources->d_data, siftData.m_data, w, p, h, subsampling, lowestScale, thresh, factor, edgeLimit, octave); 
+  FindPointsMulti<<<blocks, threads>>>(sources->d_data, siftData.m_data, w, p, h, subsampling, lowestScale, thresh, factor, edgeLimit, octave);
 #else
   FindPointsMultiNew<<<blocks, threads>>>(sources->d_data, siftData.d_data, w, p, h, subsampling, lowestScale, thresh, factor, edgeLimit, octave);
 #endif

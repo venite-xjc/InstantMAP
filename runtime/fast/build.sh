@@ -81,7 +81,8 @@ if [[ -z $arch ]]; then
 fi
 [[ $arch == gfx* ]] || { echo "Invalid SFM_ARCH=$arch. Use a HIP target such as gfx1103." >&2; exit 1; }
 case "$arch" in
-    gfx7*|gfx8*|gfx9*)
+    gfx10*|gfx11*|gfx12*) ;;
+    *)
         echo "Unsupported SFM_ARCH=$arch: HIP kernels assume wave32; use a wave32 target such as gfx1103." >&2
         exit 1 ;;
 esac

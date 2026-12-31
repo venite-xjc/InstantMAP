@@ -55,7 +55,7 @@ static int matcher_error(hipError_t rc, const char* op, int line) {
 }
 #define CUDA(x) do{auto rc=(x);if(rc!=hipSuccess)return matcher_error(rc,#x,__LINE__);}while(0)
 #define BLAS(x) do{auto rc=(x);if(rc!=HIPBLAS_STATUS_SUCCESS){ \
-    fprintf(stderr,"%s failed: %s (%d)\n",#x,rc==HIPBLAS_STATUS_ALLOC_FAILED?"HIPBLAS_STATUS_ALLOC_FAILED":"cuBLAS",int(rc)); \
+    fprintf(stderr,"%s failed: %s (%d)\n",#x,rc==HIPBLAS_STATUS_ALLOC_FAILED?"HIPBLAS_STATUS_ALLOC_FAILED":"hipBLAS",int(rc)); \
     return rc==HIPBLAS_STATUS_ALLOC_FAILED?MATCHER_OOM:__LINE__;}}while(0)
 template<class T> struct Buf{
     T* p=nullptr;
