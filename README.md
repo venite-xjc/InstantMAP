@@ -44,6 +44,8 @@ Use the [interactive workbench](#web-workbench) to run global reconstruction on 
 
 ### Installation
 
+InstantMAP now supports [Apple Silicon Macs with Metal](runtime/fast/apple/).
+
 Start with the [system packages and CUDA setup](docs/INSTALL.md#linux-gpu-host). The full build below runs on a **Linux x86-64 GPU host** with Python 3.11, CUDA Toolkit 12.8 and an NVIDIA GPU with compute capability 8.0 or higher. On Windows, use [WSL2](docs/INSTALL.md#windows). For a remote GPU, SSH into the server first.
 
 ```bash

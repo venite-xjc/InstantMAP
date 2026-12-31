@@ -7,4 +7,7 @@ fi
 root=$(cd "$(dirname "$launcher")/.." && pwd -P)
 if [[ -f "$root/.env" ]]; then source "$root/.env"; fi
 source "$root/scripts/env.sh"
+if [[ "$(uname)" == Darwin && "$(uname -m)" == arm64 && "${1:-}" != connect ]]; then
+    exec "${INSTANTMAP_PYTHON:-python3}" -Bu "$root/runtime/fast/apple/launch.py" "$@"
+fi
 exec "${INSTANTMAP_PYTHON:-python3}" -Bu -m instantmap "$@"

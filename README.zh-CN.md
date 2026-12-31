@@ -44,6 +44,8 @@ InstantMAP 整合了 [InstantGS](instantmap/instantgs/) 和我们开发的 [Inst
 
 ### 安装
 
+InstantMAP 现已支持在 [Apple 芯片 Mac 上使用 Metal 本地运行](runtime/fast/apple/)。
+
 首次安装请先看[系统依赖与 CUDA 配置](docs/INSTALL.md#中文安装说明)。下面的命令在 **Linux x86-64 GPU 主机** 上安装完整版，需要 Python 3.11、CUDA Toolkit 12.8 和计算能力 ≥ 8.0 的 NVIDIA 显卡。Windows 本机使用 [WSL2](docs/INSTALL.md#windows-本机与远程连接)，使用远程 GPU 时请先 SSH 登录服务器。
 
 ```bash

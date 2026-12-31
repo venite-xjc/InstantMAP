@@ -30,7 +30,7 @@ PY
 then exit 0; fi
 if [[ -n "${IMAP_SSH:-}" ]]; then
     exec python3 -Bu -m instantmap connect "$IMAP_SSH" --project "${IMAP_PROJECT:-code/InstantMAP}" --start "${args[@]}"
-elif [[ "$(uname)" == Darwin ]]; then
+elif [[ "$(uname)" == Darwin && "$(uname -m)" != arm64 ]]; then
     echo 'Set IMAP_SSH in .launch.env to your Linux GPU host. See docs/INSTALL.md.'
     exit 1
 fi

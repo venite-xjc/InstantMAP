@@ -1,0 +1,1310 @@
+diff --git a/instantmap/__main__.py b/instantmap/__main__.py
+--- a/instantmap/__main__.py
++++ b/instantmap/__main__.py
+@@ -10,6 +10,11 @@
+
+ def configure(gpu):
+     if gpu is None or gpu<0:raise ValueError('Specify one GPU index')
++    if sys.platform=='darwin':
++        if gpu!=0:raise ValueError('The Apple backend uses the default Metal device (--gpu 0)')
++        os.environ.setdefault('VECLIB_MAXIMUM_THREADS','1')
++        sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'runtime/stream'))
++        return
+     os.environ['CUDA_VISIBLE_DEVICES']=str(gpu)
+     os.environ['STREAM_TRACK_GPU']=str(gpu)
+     root=Path(__file__).resolve().parents[1]
+@@ -109,6 +114,50 @@
+     import subprocess
+
+     runtime = root / 'runtime'
++    if sys.platform=='darwin':
++        from runtime.fast.apple.reconstruct import native
++        from runtime.fast.apple import Matcher
++        native()
++        with Matcher() as matcher:
++            print('Apple SfM ·',matcher.device)
++        from instantmap.sfm.online import Tracker
++        with Tracker(320,192,cap=16) as tracker:
++            tracker.warm()
++        print('Incremental SfM · Tracker and phone recording replay')
++        if (runtime/'fast/apple/gs/build/instantgs.dylib').is_file():
++            import numpy as np
++            from runtime.fast.apple.gs.engine import Engine
++            points=np.zeros((1,60),'f')
++            points[0,2]=2
++            points[0,8]=1
++            with Engine(points,train=True) as engine:
++                rgb=engine.run(np.eye(4,dtype='f')[None],16,8,12)
++                if not np.isfinite(rgb).all() or rgb[0,4,8,0]<=0:
++                    raise RuntimeError('Metal render failed')
++            print('InstantGS Metal · offline photos, video, archived RGB and live preview')
++            from .instantpgsr import available
++            if available():
++                from runtime.fast.apple.gs.planes import settings
++                points[0,6] = -2
++                with Engine(points,train=True) as engine:
++                    view = np.eye(4,dtype='f')[None]
++                    maps = engine.run(view,17,9,12,planes=True)
++                    if abs(maps['depth'][4,8]-2)>1.e-4 or maps['normal'][2,4,8]>=0:
++                        raise RuntimeError('Plane render failed')
++                    engine.configure_planes(**settings('fast', .4) | {'start':1,'interval':1})
++                    engine.run(view,17,9,12,step=1,targets=np.zeros((1,3,9,17),'u1'))
++                    if engine.plane_draws()!=1 or not np.isfinite(engine.read()).all():
++                        raise RuntimeError('Plane training check failed')
++                print('InstantPGSR V2 Metal · RGB, depth, normals and optimizer')
++                from .system.capabilities import discover, zipdepth_status
++                status = zipdepth_status(discover())
++                if status == 'ready':
++                    subprocess.run([sys.executable, '-B', str(root/'scripts/check_native.py'),
++                                    'zipdepth', '--with-zipdepth'], check=True,
++                                   env=dict(os.environ, PYTORCH_ENABLE_MPS_FALLBACK='0'))
++                else:
++                    print('Optional ZipDepth unavailable ·',status)
++        return
+     full = (runtime / 'fast/gpu/_fixed_ba.so').is_file()
+     online = (runtime / 'stream/_stream_map.so').is_file()
+     target = 'full' if full else 'sfm'
+@@ -146,8 +195,15 @@
+         export_planes(a.input, a.output, a.views)
+         return
+     if a.action=='serve':
++        if not (a.no_phone or a.mobile_url or a.phone_ip or a.phone_interface):
++            from .system.bridge import phone_origin
++            try:
++                phone_origin(a)
++            except (OSError, ValueError) as error:
++                print('Desktop only. Phone listener disabled:', error, file=sys.stderr)
++                a.no_phone = True
+         # The default workspace must survive launching from a different cwd.
+-        workspace=Path(__file__).resolve().parents[1]/'workspace'
++        workspace=Path(os.environ['INSTANTMAP_ROOT'])/'workspace'
+         a.state=(a.state or workspace/'state').expanduser().resolve()
+         a.output_root=a.output_root or workspace/'results'
+         os.environ['INSTANTMAP_STATE']=str(a.state)
+diff --git a/instantmap/instantgs/gaussian.py b/instantmap/instantgs/gaussian.py
+--- a/instantmap/instantgs/gaussian.py
++++ b/instantmap/instantgs/gaussian.py
+@@ -66,8 +66,7 @@
+     Accepts a directory containing trajectory.npz and gs/onlinegs.{json,ply}.
+     The supplied output directory may already contain a sparse model.
+     """
+-    import torch
+-    from scene import GaussianModel
++    import sys
+     run = Path(run)
+     metadata = json.loads((run/'gs/onlinegs.json').read_text())
+     info = json.loads((run/'run.json').read_text())
+@@ -83,6 +82,17 @@
+         poses[:, :, 3] *= scale
+         names = names[valid]
+     cameras = camera_table(names, poses, metadata['width'], metadata['height'], metadata['focal'])
++    if sys.platform == 'darwin':
++        from runtime.fast.apple.gs.engine import load_ply, save_ply
++        model = load_ply(run/'gs/onlinegs.ply')
++        if len(model) != metadata['gaussians'] or not len(poses):
++            raise ValueError('Incomplete archived reconstruction')
++        cloud = Path(out)/'point_cloud'/f"iteration_{int(metadata['steps'])}"/'point_cloud.ply'
++        save_ply(cloud, model)
++        write_json(Path(out)/'cameras.json', cameras)
++        return cloud
++    import torch
++    from scene import GaussianModel
+     with torch.no_grad():
+         g = GaussianModel()
+         g.load_ply(str(run/'gs/onlinegs.ply'))
+diff --git a/instantmap/instantgs/trainer.py b/instantmap/instantgs/trainer.py
+--- a/instantmap/instantgs/trainer.py
++++ b/instantmap/instantgs/trainer.py
+@@ -1,6 +1,7 @@
+ """The fused CUDA image/SfM/GS path, with the unmodified v10 training schedule."""
+ from dataclasses import dataclass
+ import os
++import sys
+
+ from ..sfm.offline import metrics, solve
+ from .gaussian import camera_table, save_standard, write_json
+@@ -37,6 +38,10 @@
+
+
+ def train(paths, *, video, progress, eval_views=False, geometry=False, prepare_prior=None):
++    if sys.platform == 'darwin':
++        from runtime.fast.apple.gs.adapter import train as metal_train
++        return metal_train(paths, video=video, progress=progress, eval_views=eval_views,
++                           geometry=geometry, prepare_prior=prepare_prior)
+     # Lazy imports: standalone SfM does not require Torch or an InstantGS build.
+     from . import joint10, joint9
+
+diff --git a/instantmap/instantpgsr/prior.py b/instantmap/instantpgsr/prior.py
+--- a/instantmap/instantpgsr/prior.py
++++ b/instantmap/instantpgsr/prior.py
+@@ -28,14 +28,14 @@
+     return int((coeff.cpu().numpy()[:,0]>0).sum())
+
+
+-def multiscale_options(native, patch):
++def multiscale_options(native, patch, *, metal=False):
+     """Opt-in for the fused kernel. An explicit zero always selects global only."""
+     mode=os.environ.get("INSTANTPGSR_ZIP_MODE", "legacy")
+     if patch == 0 or mode=="legacy":
+         return None
+     if mode!="multiscale":
+         raise ValueError("INSTANTPGSR_ZIP_MODE must be legacy or multiscale")
+-    if not callable(getattr(native, "pg_zip_multiscale", None)):
++    if not metal and not callable(getattr(native, "pg_zip_multiscale", None)):
+         raise RuntimeError("Rebuild InstantPGSR to enable multiscale ZipDepth")
+     local=float(patch if patch is not None else os.environ.get("INSTANTPGSR_ZIP_LOCAL", ".75"))
+     plane=float(os.environ.get("INSTANTPGSR_ZIP_PLANE", "3."))
+diff --git a/instantmap/instantpgsr/trainer.py b/instantmap/instantpgsr/trainer.py
+--- a/instantmap/instantpgsr/trainer.py
++++ b/instantmap/instantpgsr/trainer.py
+@@ -22,11 +22,25 @@
+
+
+ def available():
++    if sys.platform == 'darwin':
++        build = Path(__file__).resolve().parents[2]/'runtime/fast/apple/gs/build'
++        required = ('instantgs.dylib', 'instantgs.metal', 'instantpgsr.metal', 'pgsr_train.metal')
++        if not all((build/f).is_file() for f in required):
++            return False
++        from runtime.fast.apple.gs.engine import library
++        try:
++            return all(hasattr(library(), name) for name in ('gs_planes', 'gs_configure_pg', 'gs_pg_draws'))
++        except OSError:
++            return False
+     return any((_lib()/('_instantgs'+ext)).is_file() for ext in EXTENSION_SUFFIXES)
+
+
+ def activate():
+     """Choose the private extension before any native import in this process."""
++    if sys.platform == 'darwin':
++        if not available():
++            raise RuntimeError('Build the Apple backend with make -C runtime/fast/apple/gs')
++        return
+     if '_instantgs' in sys.modules:
+         if not hasattr(sys.modules['_instantgs'], 'pg_config'):
+             raise RuntimeError('InstantGS already loaded. Run InstantPGSR in a fresh worker.')
+@@ -41,6 +55,11 @@
+ def render_planes(scene, camera):
+     """Full image, camera coordinates. N and D include alpha, z does not."""
+     activate()
++    if sys.platform == 'darwin':
++        from runtime.fast.apple.gs.engine import Engine, views_from_table
++        with Engine(scene.gaussians) as engine:
++            return engine.run(views_from_table([camera]), camera['width'], camera['height'],
++                              camera['fx'], camera['fy'], extent=scene.extent, planes=True)
+     import instantgs
+     state = instantgs.prepare_render_state(scene, .25)
+     rgb, buf = state.render_planes(camera)
+@@ -53,6 +72,12 @@
+
+
+ def save_planes(scene, view, w2c, path):
++    if sys.platform == 'darwin':
++        from runtime.fast.apple.gs.engine import Engine
++        from runtime.fast.apple.gs.planes import save_view
++        with Engine(scene.gaussians) as engine:
++            save_view(engine, scene.extent, view, Path(path), w2c=w2c)
++        return
+     import numpy as np
+     import torch
+     with torch.no_grad():
+@@ -158,6 +183,19 @@
+
+ def train(paths, *, video, progress, eval_views=False, version=None, preset=None, zipdepth=False,
+           zipdepth_weight=None, zipdepth_patch=None, distortion=None):
++    if sys.platform == 'darwin':
++        from runtime.fast.apple.gs.adapter import train as metal_train
++        from runtime.fast.apple.gs.planes import settings
++        if version not in (None, 'v2'):
++            raise ValueError('The Apple backend uses InstantPGSR V2')
++        prior = None
++        if zipdepth:
++            from runtime.fast.apple.gs.zipdepth import Prior
++            prior = Prior(zipdepth_weight, zipdepth_patch, progress)
++        elif zipdepth_weight is not None or zipdepth_patch is not None:
++            raise ValueError('ZipDepth weights and patch options require zipdepth=True')
++        return metal_train(paths, video=video, progress=progress, eval_views=eval_views,
++                           geometry=False, prepare_prior=prior, pgsr=settings(preset, distortion))
+     with supervision(progress=progress, version=version, preset=preset, distortion=distortion,
+                      zipdepth=zipdepth, zipdepth_weight=zipdepth_weight, zipdepth_patch=zipdepth_patch) as (prior, metrics):
+         from ..instantgs import train as train_rgb
+diff --git a/instantmap/sfm/offline/native.py b/instantmap/sfm/offline/native.py
+--- a/instantmap/sfm/offline/native.py
++++ b/instantmap/sfm/offline/native.py
+@@ -4,6 +4,7 @@
+ trainers and HTTP code can be distributed independently.
+ """
+ import gc
++import sys
+ from contextlib import contextmanager
+ from contextvars import ContextVar
+ from pathlib import Path
+@@ -17,6 +18,9 @@
+ @contextmanager
+ def session():
+     """Reuse extractor scratch between serial requests. Never reuse input or poses."""
++    if sys.platform == 'darwin':
++        yield
++        return
+     import sfm10
+     token = _reuse.set(True)
+     try:
+@@ -85,6 +89,9 @@
+
+
+ def _native_sfm(folder, temporal):
++    if sys.platform == 'darwin':
++        from runtime.fast.apple.reconstruct import reconstruct
++        return reconstruct(folder, temporal=temporal)
+     import sfm10
+     if not temporal:
+         return sfm10.reconstruct(folder)
+@@ -97,7 +104,11 @@
+
+ def solve(paths, video, solver, progress):
+     """Use one common retry policy for fused training and standalone SfM."""
+-    import sfm10
++    if sys.platform == 'darwin':
++        from runtime.fast.apple.reconstruct import native
++        sfm10 = native()
++    else:
++        import sfm10
+     temporal = bool(video)
+     current = paths
+     retries = []
+@@ -132,7 +143,7 @@
+                     raise
+                 subsets += 1
+         finally:
+-            if not (success and _reuse.get()):
++            if sys.platform != 'darwin' and not (success and _reuse.get()):
+                 sfm10.close()
+                 if label == 'sequence9':
+                     sfm10.engine.close()
+diff --git a/instantmap/sfm/online/native.py b/instantmap/sfm/online/native.py
+--- a/instantmap/sfm/online/native.py
++++ b/instantmap/sfm/online/native.py
+@@ -1,5 +1,6 @@
+ """Map and loop-repair ABI. The shared objects live beside their build scripts."""
+ import ctypes as ct
++import sys
+ from functools import lru_cache
+ from pathlib import Path
+
+@@ -7,6 +8,10 @@
+
+
+ STREAM = Path(__file__).resolve().parents[3] / "runtime" / "stream"
++BUILD = "bash runtime/stream/build.sh sfm"
++if sys.platform == "darwin":
++    STREAM = STREAM.parent / "fast/apple/build/solve"
++    BUILD = "make -C runtime/fast/apple sfm"
+
+
+ @lru_cache(maxsize=1)
+@@ -14,7 +19,7 @@
+     try:
+         lib = ct.CDLL(str(STREAM / "_stream_map.so"))
+     except OSError as error:
+-        raise RuntimeError(f"Build online SfM with bash runtime/stream/build.sh sfm. {error}") from error
++        raise RuntimeError(f"Build online SfM with {BUILD}. {error}") from error
+     I, P = ct.c_int, ct.c_void_p
+     lib.collect.argtypes = [I]*4 + [P]*5
+     lib.extend.argtypes = [I]*5 + [P]*7 + [ct.c_double]
+@@ -25,7 +30,7 @@
+     lib.unite.argtypes = [I]*4 + [P]*8
+     lib.reindex_tracks.argtypes = [I]*3 + [P]*3
+     if not hasattr(lib, "sampson"):
+-        raise RuntimeError("Rebuild online SfM with bash runtime/stream/build.sh sfm")
++        raise RuntimeError(f"Rebuild online SfM with {BUILD}")
+     lib.sampson.argtypes = [I]*4 + [P]*7 + [ct.c_double, P]
+     return lib
+
+diff --git a/instantmap/sfm/online/session.py b/instantmap/sfm/online/session.py
+--- a/instantmap/sfm/online/session.py
++++ b/instantmap/sfm/online/session.py
+@@ -1,5 +1,6 @@
+ """Single camera incremental reconstruction. No access to a scene, future frames or reference poses."""
+ import os
++import sys
+ from pathlib import Path
+ from time import perf_counter as clock
+ from concurrent.futures import ThreadPoolExecutor
+@@ -111,9 +112,14 @@
+         self.recovered_at=-100
+         if not (3<=opt.seed<=cap and opt.window>opt.anchors+1):
+             raise ValueError('Invalid seed, window or map capacity')
+-        from front import Front
+-        import localba
+-        import sfm10
++        if sys.platform == 'darwin':
++            from runtime.fast.apple.tracking import Front, online_solver
++            sfm10 = online_solver()
++            import localba
++        else:
++            from front import Front
++            import localba
++            import sfm10
+         self.lib=map_library()
+         self.localba=localba
+         self.solver=sfm10
+@@ -154,6 +160,9 @@
+         from .consistency import Correction
+         from asyncba import worker_pool
+         self.correction = Correction(worker_pool('stream-correction'))
++        if sys.platform == 'darwin':
++            from runtime.fast.apple.tracking import PrefixCache
++            self.correction.cache = PrefixCache()
+         self.retried = {}
+         if opt.fast_pnp:
+             from fastpose import solve, Associations
+diff --git a/instantmap/system/capabilities.py b/instantmap/system/capabilities.py
+--- a/instantmap/system/capabilities.py
++++ b/instantmap/system/capabilities.py
+@@ -85,6 +85,15 @@
+
+ def discover(*, verify=False):
+     """Run at service startup or from doctor, never in response to network input."""
++    if sys.platform == 'darwin':
++        from importlib.util import find_spec
++        from ..instantpgsr.trainer import available
++        if not available():
++            return PGSR('missing')
++        from runtime.fast.apple.gs.engine import ROOT, library
++        depth = ((ROOT/'build/zipdepth.metal').is_file() and find_spec('torch') is not None
++                 and all(hasattr(library(), name) for name in ('gs_zip_init','gs_zip_views','gs_zip_draws')))
++        return PGSR('v2', zipdepth=depth, patch=depth, wide_weights=True)
+     from ..instantpgsr.trainer import _lib
+     directory = _lib()
+     path = next((directory/('_instantgs'+ext) for ext in EXTENSION_SUFFIXES
+@@ -121,6 +130,8 @@
+     if not installed:
+         return 'files'
+     kind = os.getenv('INSTANTMAP_ZIPDEPTH_BACKEND', 'auto')
++    if sys.platform == 'darwin' and kind not in ('auto', 'torch'):
++        return 'setting'
+     if kind == 'tensorrt':
+         from ..zipdepth.trt import PLAN, INFO
+         if not (PLAN.is_file() and INFO.is_file()):
+diff --git a/instantmap/system/jobs.py b/instantmap/system/jobs.py
+--- a/instantmap/system/jobs.py
++++ b/instantmap/system/jobs.py
+@@ -5,6 +5,7 @@
+ import os
+ from pathlib import Path
+ import shutil
++import sys
+ import tempfile
+ import time
+ import traceback
+@@ -23,10 +24,15 @@
+
+ class Jobs:
+     def __init__(self,args,hub):
+-        import torch
+         self.hub=hub
+         self.gpu=args.gpu
+-        self.device=torch.cuda.get_device_name(0)
++        if sys.platform=='darwin':
++            from runtime.fast.apple import Matcher
++            with Matcher() as matcher:
++                self.device=matcher.device
++        else:
++            import torch
++            self.device=torch.cuda.get_device_name(0)
+         if not args.input_root:
+             fallback=Path('examples') if Path('examples').is_dir() else args.state.parent/'inputs'
+             fallback.mkdir(mode=0o700,parents=True,exist_ok=True)
+@@ -46,7 +52,8 @@
+         self.pgsr=discover() if self.worker.default_backend in ('instantgs','instantpgsr') else None
+         self.refit_path=self.state/'service'/'phone-refit.json'
+         self.refit_path.parent.mkdir(exist_ok=True,mode=0o700)
+-        self.phone_refit=phone_refit.restore(self.refit_path,self.pgsr)
++        # The Metal live worker refines with InstantGS. Plane training is offline.
++        self.phone_refit=phone_refit.restore(self.refit_path,None)
+         self.empty=self.state/'service'/'blank'
+         self.resetting=False
+         self.status=dict(state='idle',blank=self.empty.exists())
+@@ -86,8 +93,9 @@
+         if self.viewer is not None:
+             self.viewer.close()
+             self.viewer=self.view_root=None
+-            import torch
+-            torch.cuda.empty_cache()
++            if sys.platform!='darwin':
++                import torch
++                torch.cuda.empty_cache()
+
+     def render(self,root,params):
+         from viewer import Renderer
+diff --git a/instantmap/system/planes.py b/instantmap/system/planes.py
+--- a/instantmap/system/planes.py
++++ b/instantmap/system/planes.py
+@@ -1,5 +1,6 @@
+ """Export rectified RGB and camera-space geometry from a saved reconstruction."""
+ import json
++import sys
+ from pathlib import Path
+ from types import SimpleNamespace
+
+@@ -15,6 +16,13 @@
+     chosen=range(len(views)) if indices is None else list(indices)
+     if not chosen or len(set(chosen))!=len(chosen) or min(chosen)<0 or max(chosen)>=len(views):
+         raise ValueError(f'Select unique camera indices in 0..{len(views)-1}')
++    if sys.platform=='darwin':
++        from runtime.fast.apple.gs.planes import export_maps
++        meta=json.loads((result_cache(root)/'gs/onlinegs.json').read_text())
++        model=root/f"point_cloud/iteration_{int(meta['steps'])}/point_cloud.ply"
++        with destination(output) as folder:
++            export_maps(model,meta['extent'],views,chosen,folder)
++        return len(chosen)
+     from ..instantpgsr import activate, save_planes
+     activate()
+     import numpy as np
+diff --git a/instantmap/system/view_quality.py b/instantmap/system/view_quality.py
+--- a/instantmap/system/view_quality.py
++++ b/instantmap/system/view_quality.py
+@@ -4,6 +4,7 @@
+ import math
+ from pathlib import Path
+ import shutil
++import sys
+
+ import numpy as np
+
+@@ -237,6 +238,12 @@
+
+ def _render_missing(scene, frame_ids, missing):
+     """Read rectified targets already resident in the training process."""
++    if sys.platform == 'darwin' and hasattr(scene, 'final_scores'):
++        rows = []
++        for i in missing:
++            p, s = scene.final_scores[i]
++            rows.append(_score(frame_ids[i], dict(psnr=min(p, 99.), ssim=s)))
++        return rows
+     import instantgs
+     import torch
+     from utils.image_utils import ImageMetrics, view_batches
+diff --git a/instantmap/system/worker.py b/instantmap/system/worker.py
+--- a/instantmap/system/worker.py
++++ b/instantmap/system/worker.py
+@@ -20,9 +20,12 @@
+     # texture strips at different depths to exercise the solver's lazy kernels.
+     import numpy as np
+     import cv2
+-    import joint10
+-    import sfm10
+-    joint10.j.setup()
++    if sys.platform=='darwin':
++        from runtime.fast.apple import reconstruct as sfm10
++    else:
++        import joint10
++        import sfm10
++        joint10.j.setup()
+     rng = np.random.default_rng(7401)
+     with tempfile.TemporaryDirectory(prefix='instantmap-warm-') as temp:
+         texture = cv2.GaussianBlur(rng.integers(0,256,(480,800),dtype=np.uint8),(3,3),0.)
+@@ -31,7 +34,7 @@
+                                for j,d in enumerate((4,8,5,7,3,6))])
+             if not cv2.imwrite(str(Path(temp)/f'{i:03}.jpg'),frame):
+                 raise OSError('Unable to create temporary warmup frames')
+-        sfm10.reconstruct(temp)
++        sfm10.reconstruct(Path(temp) if sys.platform=='darwin' else temp)
+
+
+ def serve():
+@@ -45,7 +48,8 @@
+         except Exception as exc:
+             print(PREFIX.decode()+json.dumps(dict(kind='failed',message=str(exc)[:360])),flush=True)
+             return
+-    import torch
++    if sys.platform!='darwin':
++        import torch
+     from .pipeline import execute
+     from ..sfm import session
+
+@@ -68,11 +72,12 @@
+             except Exception:
+                 traceback.print_exc()
+                 # A failed warmup must never prevent a normal request.
+-                import sfm10
+-                sfm10.close()
++                if sys.platform!='darwin':
++                    import sfm10
++                    sfm10.close()
+             finally:
+                 gc.collect()
+-                torch.cuda.empty_cache()
++                if sys.platform!='darwin':torch.cuda.empty_cache()
+         emit('ready')
+         for line in sys.stdin:
+             try:
+@@ -80,7 +85,7 @@
+                 source,output=request.pop('source'),request.pop('output')
+                 execute(source,output,progress=progress,backend=backend,**request)
+                 gc.collect()
+-                torch.cuda.empty_cache()
++                if sys.platform!='darwin':torch.cuda.empty_cache()
+                 emit('completed')
+             except Exception as exc:
+                 traceback.print_exc()
+diff --git a/instantmap/zipdepth/inference.py b/instantmap/zipdepth/inference.py
+--- a/instantmap/zipdepth/inference.py
++++ b/instantmap/zipdepth/inference.py
+@@ -89,6 +89,30 @@
+     return TorchGraph(device)
+
+
++class _AppleInference:
++    """Use the same fused Base weights, FP16 batches and layout as TorchGraph."""
++    def __init__(self):
++        import torch
++        if not torch.backends.mps.is_available():
++            raise RuntimeError('ZipDepth needs a Metal-enabled PyTorch build on this Mac')
++        self.device = torch.device('mps:0')
++        self.lock = Lock()
++        with torch.inference_mode():
++            self.model = load_model(self.device).half()
++
++    def __call__(self, x):
++        import torch
++        if x.device != self.device or x.dtype != torch.half or x.shape != (BATCH, 3, HEIGHT, WIDTH):
++            raise ValueError('Expected one FP16 ZipDepth batch on the Apple GPU')
++        with torch.inference_mode(), self.lock:
++            return self.model(x.contiguous(memory_format=torch.channels_last))[:, 0].float()
++
++
++@lru_cache(maxsize=1)
++def _apple_engine():
++    return _AppleInference()
++
++
+ def get_engine(device, backend=None):
+     """Return a backend label and callable for fixed-size normalized FP16 batches."""
+     import torch
+@@ -96,6 +120,13 @@
+         backend = os.getenv('INSTANTMAP_ZIPDEPTH_BACKEND', 'auto')
+     if backend not in ('auto', 'torch', 'tensorrt'):
+         raise ValueError('ZipDepth backend must be auto, torch or tensorrt')
++    if sys.platform == 'darwin' and torch.device(device).type == 'mps':
++        if backend == 'tensorrt':
++            raise ValueError('TensorRT requires CUDA, choose auto or torch on Apple GPU')
++        if torch.device(device).index not in (None, 0):
++            raise ValueError('Expected the default Apple GPU')
++        with _init_lock:
++            return 'torch-fp16-mps', _apple_engine()
+     if torch.device(device).type != 'cuda':
+         raise ValueError('ZipDepth requires a CUDA device')
+     # lru_cache alone can initialize the same engine twice on concurrent misses.
+@@ -145,14 +176,21 @@
+
+
+ def estimate_inverse_depth(rgb, *, device=None, backend=None):
+-    """Return float32 [B,H,W] relative inverse depth on the selected CUDA device.
++    """Return float32 [B,H,W] relative inverse depth on the selected GPU.
+
+     Pass a nonempty uint8 RGB [B,3,H,W] Torch tensor. CPU inputs are uploaded
+-    eight images at a time. The default GPU is the input's device for CUDA
+-    inputs, otherwise the current CUDA device. Valid backends are 'auto',
++    eight images at a time. On macOS use the Apple GPU with auto or torch.
++    On CUDA use the input's GPU or the current GPU. Valid backends are 'auto',
+     'torch' and 'tensorrt'. Results are uncalibrated, without a metric scale.
+     """
+     import torch
++    if sys.platform == 'darwin' and (device is None or torch.device(device).type == 'mps'):
++        if (not isinstance(rgb, torch.Tensor) or rgb.dtype != torch.uint8 or rgb.ndim != 4
++                or rgb.shape[1] != 3 or min(rgb.shape) < 1 or rgb.device.type not in ('cpu','mps')):
++            raise ValueError('Expected a nonempty CPU or MPS uint8 RGB tensor [B,3,H,W]')
++        with torch.inference_mode():
++            _, engine = get_engine(device or 'mps', backend)
++            return infer_maps(rgb, engine, device=engine.device)
+     if (not isinstance(rgb, torch.Tensor) or rgb.dtype != torch.uint8 or rgb.ndim != 4
+             or rgb.shape[1] != 3 or min(rgb.shape) < 1 or rgb.device.type not in ('cpu', 'cuda')):
+         raise ValueError('Expected a nonempty CPU or CUDA uint8 RGB tensor [B,3,H,W]')
+diff --git a/runtime/stream/control.py b/runtime/stream/control.py
+--- a/runtime/stream/control.py
++++ b/runtime/stream/control.py
+@@ -9,7 +9,9 @@
+ from tempfile import TemporaryDirectory
+ import gc,logging,io,json,os,csv,secrets
+ from PIL import Image
+-import torch
++import sys
++if sys.platform!='darwin':
++    import torch
+ from capture import CLIPS,HERE
+ from ingest import Phone
+ from recording import correction_stats,correction_page
+@@ -143,7 +145,10 @@
+         # No more optimization. Return training storage to the driver before
+         # launching another CUDA context on this same physical device.
+         retire=live and not live.save and hasattr(live.g,'final_s')
+-        if retire:
++        if retire and sys.platform=='darwin':
++            live.g.retire()
++            info['target_bytes']=0
++        elif retire:
+             before=torch.cuda.memory_reserved()
+             live.g.retire()
+             info['target_bytes']=0
+@@ -327,7 +332,7 @@
+
+     def work(self):
+         standby=None
+-        if os.getenv('STREAM_TRACK_GPU'):
++        if sys.platform!='darwin' and os.getenv('STREAM_TRACK_GPU'):
+             from isolate import Standby
+             standby=Standby(os.environ['STREAM_TRACK_GPU'],2048)
+         try:self.serve(standby)
+@@ -365,7 +370,7 @@
+                     job.phone.archive.close('interrupted')
+                     job.phone.archive.wait()
+                 gc.collect()
+-                torch.cuda.empty_cache()
++                if sys.platform!='darwin':torch.cuda.empty_cache()
+             if memory_error:
+                 if standby:standby.close()
+                 job.memory.clear()
+diff --git a/runtime/stream/live.py b/runtime/stream/live.py
+--- a/runtime/stream/live.py
++++ b/runtime/stream/live.py
+@@ -6,11 +6,18 @@
+ from ingest import Ingress
+ import os, gc, csv, dataclasses, json, traceback
+ import numpy as np
+-import torch
++import sys
+ from capture import cv2
+ from instantmap.sfm.online import Tracker, matrices
+-from instantmap.instantgs.online import Mapper
+-from onlinegs.save import stats
++if sys.platform=='darwin':
++    from runtime.fast.apple.gs.live_mapper import Mapper
++    from runtime.fast.apple.build.solve.live_policy import stats
++    def _inference(method):return method
++else:
++    import torch
++    from instantmap.instantgs.online import Mapper
++    from onlinegs.save import stats
++    _inference=torch.no_grad()
+ from tracking_review import TrackingReview, preview_map
+
+ def rows_csv(path,rows):
+@@ -72,14 +79,14 @@
+                       gs=getattr(self,'g',None) and self.g.journal())
+         archive.wait()
+
+-    @torch.no_grad()
++    @_inference
+     def run(self):
+         w,h=(self.phone.size if self.phone else (1280,720))
+         cv2.setRNGSeed(1)
+         cv2.setNumThreads(2)
+         start=clock()
+         worker=t=None
+-        self.device=os.getenv('STREAM_TRACK_GPU') or None
++        self.device=None if sys.platform=='darwin' else os.getenv('STREAM_TRACK_GPU') or None
+         tracker_closed=False
+         received_revision=0
+         g=None
+@@ -99,6 +106,9 @@
+                 t=self.t=Tracker(w,h,self.fps,g.sink._raw,self.pending.append,self.cap)
+                 t.warm()
+                 g.warm()
++                if sys.platform=='darwin' and self.phone and self.phone.archive:
++                    from runtime.fast.apple.phone_cache import Recording
++                    t.s.front.recording=Recording()
+             gc.set_threshold(8000,50,1000)
+             self.last_event=0
+             self.begin=clock()
+@@ -115,12 +125,21 @@
+             if worker:g.warm()
+             self.backend_warm=clock()-warm_start
+             print('mapping_init_s',self.mapper_s,'overlap_warm_s',self.backend_warm,flush=True)
++            overlap=None
++            if sys.platform=='darwin' and self.phone:
++                # The CPU tracker publishes owned pose/point snapshots. Its only
++                # shared image rows are write-once, before publication. Metal
++                # training can consume the last publication while tracking runs.
++                from contextlib import nullcontext
++                overlap=nullcontext()
+             while True:
+                 try:update=self.pending.pop()
+                 except IndexError:update=None
+                 while self.waiting.is_set() and not self.done.is_set():
+                     self.done.wait(.0005)
+-                with self.dispatch:
++                # Keep the normal arbitration while caught up. A queued
++                # capture can proceed during the previous GS submission.
++                with (overlap if overlap and not self.frames.empty() else self.dispatch):
+                     if update is not None:
+                         received_revision=update.revision
+                         if self.phone:update=preview_map(update,g.sink.frame_ids)
+@@ -146,6 +165,8 @@
+                 t.s.close()
+                 tracker_closed=True
+                 t.s.phone_raw=None
++                if sys.platform=='darwin' and t.s.front.recording is not None:
++                    self.phone.apple_reuse=t.s.front.recording.finish()
+             self.wall=clock()-self.begin
+             self.render(force=True)
+             self.online={}
+@@ -167,7 +188,7 @@
+                     # A short/unsuccessful stream can still have a valid image set.
+                     g.sink.close()
+                     g.gs.workspace=None
+-                    torch.cuda.empty_cache()
++                    if sys.platform!='darwin':torch.cuda.empty_cache()
+                 if not self.save and worker:
+                     # All incoming rows have already been consumed. No IPC
+                     # reader can access this session again during inspection.
+@@ -185,6 +206,11 @@
+                 self.store_phone(getattr(self,'t',None) if self.done.is_set() else None,'interrupted')
+             if worker:worker.close()
+             elif t and not self.device and not tracker_closed:t.s.close()
++            if sys.platform=='darwin' and self.phone:
++                if t and t.s.front.recording is not None:t.s.front.recording.close()
++                if getattr(self.phone,'apple_reuse',None) is not None:
++                    self.phone.apple_reuse.close()
++                    self.phone.apple_reuse=None
+             if g:g.close()
+             gc.collect()
+
+@@ -217,7 +243,7 @@
+             final_s=getattr(g,'final_s',0),online_psnr=self.online.get('psnr',metrics['psnr']),
+             online_ssim=self.online.get('ssim',metrics['ssim']),
+             span_s=t.rows[-1]['_due']-self.begin,peak_queue=self.peak,renders=self.rendered,
+-            reserved_scratch_mib=g.reserve_bytes/2**20,peak_gib=torch.cuda.max_memory_allocated()/2**30,gs_budget_ms=self.budget,
++            reserved_scratch_mib=g.reserve_bytes/2**20,peak_gib=(g.peak if sys.platform=='darwin' else torch.cuda.max_memory_allocated())/2**30,gs_budget_ms=self.budget,
+             sfm_finish_ms=t.sfm_finish_ms,ipc_deferred=getattr(t,"coalesced",0),isolated=self.device is not None,realtime=self.pace,bridge_revision=g.version,gssink=bridge,times=times)
+         (out/'run.json').write_text(json.dumps(result,indent=2,allow_nan=False))
+         print('RESULT',{k:v for k,v in result.items() if k not in ('times','config','gssink','refreshes')},flush=True)
+diff --git a/runtime/stream/memory_guard.py b/runtime/stream/memory_guard.py
+--- a/runtime/stream/memory_guard.py
++++ b/runtime/stream/memory_guard.py
+@@ -25,6 +25,10 @@
+
+
+ def gpu_memory():
++    import sys
++    if sys.platform == 'darwin':
++        # Unified memory has no separate pool of free CUDA VRAM.
++        return {}
+     import torch
+     try:
+         free, total = torch.cuda.mem_get_info()
+diff --git a/runtime/stream/offline_worker.py b/runtime/stream/offline_worker.py
+--- a/runtime/stream/offline_worker.py
++++ b/runtime/stream/offline_worker.py
+@@ -4,6 +4,7 @@
+ No streaming poses, tracks, intrinsics or Gaussians enter reconstruction.
+ """
+ import argparse
++import sys
+ from contextlib import nullcontext
+ import gc
+ import json
+@@ -109,6 +110,9 @@
+
+
+ def solve_once(folder, joint10, options, frames):
++    if sys.platform=='darwin':
++        from runtime.fast.apple.gs.phone import solve_once as solve_apple
++        return solve_apple(folder,options,frames)
+     # Profile callbacks are scoped to one attempt, including a failed retry.
+     # They never alter the solver, the GS training schedule or the input arrays.
+     from geometry_filter import configure
+@@ -143,9 +147,11 @@
+     return scene, model, log
+
+
+-def reconstruct(paths, joint10, *, excluded=frozenset()):
++def reconstruct(paths, joint10, *, excluded=frozenset(), reuse=None):
+     from phone_refit import selected
+     options = selected()
++    if reuse is not None:
++        options = dict(options, apple_reuse=reuse)
+     frames = {p.name: i for i, p in enumerate(paths) if i not in excluded}
+     current = [p for p in paths if p.name in frames] if excluded else paths
+     retries = []
+@@ -162,7 +168,11 @@
+                         (folder / path.name).symlink_to(path.absolute())
+                 return (*solve_once(folder, joint10, options, frames), retries)
+         except (RuntimeError, ValueError) as error:
+-            subset = retry_subset(error, current, joint10.sfm10)
++            if sys.platform=='darwin':
++                from runtime.fast.apple.reconstruct import native
++                subset = retry_subset(error,current,native())
++            else:
++                subset = retry_subset(error, current, joint10.sfm10)
+             if subset is None:
+                 raise
+             # Count against the original capture, not a shrinking subset.
+@@ -173,9 +183,9 @@
+                 raise SfmFailure('无法建立稳定的相机轨迹，请保持画面重叠，从纹理清晰的位置缓慢横移拍摄。') from error
+             reason = 'unreliable poses' if isinstance(error, SfmFailure) else str(error).split(' [', 1)[0]
+         # Exit the except block to release the discarded model and CUDA buffers.
+-        joint10.sfm10.close()
++        if sys.platform!='darwin':joint10.sfm10.close()
+         gc.collect()
+-        joint10.j.torch.cuda.empty_cache()
++        if sys.platform!='darwin':joint10.j.torch.cuda.empty_cache()
+         retry = dict(reason=reason, input=len(current), retained=len(subset),
+                      elapsed_s=time.perf_counter() - start)
+         retries.append(retry)
+@@ -184,7 +194,13 @@
+
+
+ def export(out, paths, scene, model, log, j):
+-    np = j.np
++    if sys.platform=='darwin':
++        import numpy as np
++        from runtime.fast.apple.build.selection import camera_focal
++        from runtime.fast.apple.gs.engine import save_ply
++    else:
++        np = j.np
++        camera_focal = j.shared_rgb.camera_focal
+     t = log['v6']
+     n = len(model.names)
+     frames = {p.name: i for i, p in enumerate(paths)}
+@@ -194,9 +210,10 @@
+             (model.width, model.height) != (1280, 720) or
+             not np.isfinite(model.w2c).all() or not np.isfinite(model.xyz).all()):
+         raise ValueError('Invalid v10 result or camera split')
+-    focal = j.shared_rgb.camera_focal(model.width, model.height, model.intrinsics)
++    focal = camera_focal(model.width, model.height, model.intrinsics)
+     g = scene.gaussians
+-    if not len(g.get_xyz) or not j.torch.isfinite(g.get_xyz).all().item():
++    xyz = g[:,:3] if sys.platform=='darwin' else g.get_xyz
++    if not len(xyz) or not (np.isfinite(g).all() if sys.platform=='darwin' else j.torch.isfinite(xyz).all().item()):
+         raise ValueError('Invalid Gaussian geometry')
+     # joint6.reconstruct already applies the same world scale to both the final
+     # point coordinates and the translations. The renderer must not do it again.
+@@ -207,8 +224,11 @@
+     write_colmap(model, out/'sparse'/'0')
+     dest = out / 'gs'
+     dest.mkdir(mode=0o700)
+-    g.save_ply(str(dest / 'onlinegs.ply'))
+-    handoff.retain(out, g)
++    if sys.platform=='darwin':
++        save_ply(dest/'onlinegs.ply',g)
++    else:
++        g.save_ply(str(dest / 'onlinegs.ply'))
++        handoff.retain(out, g)
+     training = dict(backend=log.get('backend', 'instantgs'))
+     if training['backend'] == 'instantpgsr':
+         from instantmap.instantpgsr.trainer import save_first_planes
+@@ -216,7 +236,7 @@
+         if 'zipdepth' in log:
+             training['zipdepth'] = log['zipdepth']
+         save_first_planes(scene, model, out)
+-    meta = dict(steps=int(t['iterations']), gaussians=len(g.get_xyz),
++    meta = dict(steps=int(t['iterations']), gaussians=len(xyz),
+                 width=int(model.width), height=int(model.height), extent=float(scene.cameras_extent),
+                 focal=float(focal), train_views=n, holdout_views=0, ply='onlinegs.ply', **training)
+     write_json(dest / 'onlinegs.json', meta)
+@@ -242,6 +262,8 @@
+     p.add_argument('--capture', type=Path, required=True)
+     p.add_argument('--exclude', type=json.loads, default=[])
+     p.add_argument('--out', type=Path, required=True)
++    if sys.platform=='darwin':
++        p.add_argument('--apple-reuse', type=Path, help=argparse.SUPPRESS)
+     args = p.parse_args(argv)
+     os.umask(0o077)
+     start_read = time.perf_counter()
+@@ -249,20 +271,25 @@
+     excluded = exclusions(args.exclude, len(paths))
+     args.out.mkdir(mode=0o700, exist_ok=False)
+     visible = os.environ.get('CUDA_VISIBLE_DEVICES', '').strip()
+-    if not visible or ',' in visible:
++    metal=sys.platform=='darwin'
++    if not metal and (not visible or ',' in visible):
+         raise RuntimeError('Select exactly one GPU for the offline worker')
+-    print('v10 inputs', len(paths), 'GPU', visible, flush=True)
++    print('v10 inputs', len(paths), 'GPU', 'Metal' if metal else visible, flush=True)
+     from phone_refit import activate
+     activate()
+-    import joint10
+-    j = joint10.j
+-    if j.torch.cuda.device_count() != 1:
+-        raise RuntimeError('Expected one visible CUDA device')
++    if metal:
++        joint10=j=None
++    else:
++        import joint10
++        j = joint10.j
++        if j.torch.cuda.device_count() != 1:
++            raise RuntimeError('Expected one visible CUDA device')
+     try:
+-        j.setup()
+-        with j.torch.no_grad():
++        if not metal:j.setup()
++        with nullcontext() if metal else j.torch.no_grad():
+             read_s = time.perf_counter() - start_read
+-            scene, model, log, retries = reconstruct(paths, joint10, excluded=excluded)
++            scene, model, log, retries = reconstruct(paths, joint10, excluded=excluded,
++                                                   reuse=args.apple_reuse if metal else None)
+             start = time.perf_counter()
+             result = export(args.out, paths, scene, model, log, j)
+             result.update(manually_excluded=sorted(excluded), active_inputs=len(paths)-len(excluded))
+@@ -276,13 +303,14 @@
+         report_failure(args.out, error)
+         raise
+     finally:
+-        joint10.sfm10.close()
+-        j.engine.close()
++        if not metal:
++            joint10.sfm10.close()
++            j.engine.close()
+     write_json(args.out / 'run.json', result)
+     handoff.publish(args.out, result, write_json)
+     del scene, model
+     gc.collect()
+-    j.torch.cuda.empty_cache()
++    if not metal:j.torch.cuda.empty_cache()
+     try:
+         from quality_scan import scan
+         quality = timeline_quality(scan, args.out, paths)
+diff --git a/runtime/stream/pickup_live.py b/runtime/stream/pickup_live.py
+--- a/runtime/stream/pickup_live.py
++++ b/runtime/stream/pickup_live.py
+@@ -138,7 +138,10 @@
+         self.history=[]
+         self.start=clock()
+         try:
+-            from pickup_gs import PickupGS
++            if sys.platform=='darwin':
++                from runtime.fast.apple.gs.pickup import PickupGS
++            else:
++                from pickup_gs import PickupGS
+             _,images=sources(p.parent)
+             self.gs=PickupGS(p.parent,images,p.reference_frame)
+         except Exception:
+@@ -187,9 +190,10 @@
+         self.excluded=p.excluded
+         self.active=False
+         if self.gs:
+-            import torch
+             self.gs.retire()
+-            torch.cuda.empty_cache()
++            if sys.platform!='darwin':
++                import torch
++                torch.cuda.empty_cache()
+         data=self.stats()
+         print('pickup preview',data,flush=True)
+         if p.archive.path.exists():
+diff --git a/runtime/stream/postcapture.py b/runtime/stream/postcapture.py
+--- a/runtime/stream/postcapture.py
++++ b/runtime/stream/postcapture.py
+@@ -97,6 +97,7 @@
+
+     def __init__(self):
+         self.proc = self.viewer = self.preparing = None
++        self._apple_reuse = None
+         self.standby = None
+         self.resident = False
+         self.cached = False
+@@ -144,8 +145,9 @@
+
+     def fits(self, count):
+         """Block an impossible full pass only after original JPEGs are safe."""
+-        import torch
+-        torch.cuda.empty_cache()
++        if sys.platform!='darwin':
++            import torch
++            torch.cuda.empty_cache()
+         free = gpu_memory().get('gpu_free_bytes')
+         self.info['offline_required_min_bytes']=offline_minimum(count)
+         msg = memory_shortfall(count, free)
+@@ -206,10 +208,14 @@
+                    '--capture',str(root),'--out',str(self.output)]
+             cmd += view_quality.filter_args(excluded)
+             self.stop_time=getattr(phone,'ended',None)
++            if sys.platform=='darwin' and getattr(phone,'apple_reuse',None) is not None:
++                self._apple_reuse,phone.apple_reuse=phone.apple_reuse,None
++                cmd += ['--apple-reuse',self._apple_reuse.name]
+             self.submit(phone,run,cmd,env)
+             print('offline worker', self.proc.pid, run, flush=True)
+             self.update('running', '正在从原图重新估计相机并训练高斯', offline_inputs=n)
+         except Exception as exc:
++            self._release_reuse()
+             logging.exception('Could not start offline pass')
+             if cuda_oom(exc) and 'offline_inputs' in self.info:
+                 return self.memory_failure()
+@@ -364,6 +370,11 @@
+         print('quality finished',code,self.info.get('quality_psnr'),round(clock()-self.started,3),flush=True)
+         return True
+
++    def _release_reuse(self):
++        if self._apple_reuse is not None:
++            self._apple_reuse.close()
++            self._apple_reuse=None
++
+     def poll(self):
+         if self.viewer is not None or self.info.get('offline_state')=='failed':return False
+         cached = self.cached
+@@ -376,6 +387,7 @@
+         # not determine registration or eligibility to keep the new model.
+         published=not cached and (self.output/'published.json').is_file()
+         if code is None and not published:return False
++        self._release_reuse()
+         if code is not None:
+             handoff.detach(self.proc)
+             self.proc=None
+@@ -477,6 +489,7 @@
+                 rebuild_dispatch.discard(self.standby)
+
+     def close(self):
++        self._release_reuse()
+         rebuild_dispatch.discard(self.standby)
+         self.drop_preload()
+         if self.proc is not None:
+diff --git a/runtime/stream/quality_scan.py b/runtime/stream/quality_scan.py
+--- a/runtime/stream/quality_scan.py
++++ b/runtime/stream/quality_scan.py
+@@ -96,6 +96,10 @@
+
+
+ def _measure(renderer, images, intrinsics, keys=None):
++    import sys
++    if sys.platform=='darwin':
++        from runtime.fast.apple.gs.phone import measure
++        return measure(renderer,images,intrinsics,keys)
+     import cv2
+     import torch
+     from shared_rgb import rectify
+diff --git a/runtime/stream/rebuild_dispatch.py b/runtime/stream/rebuild_dispatch.py
+--- a/runtime/stream/rebuild_dispatch.py
++++ b/runtime/stream/rebuild_dispatch.py
+@@ -97,16 +97,20 @@
+     start=perf_counter()
+     try:
+         from instantmap.system.worker import warmup
+-        import joint10, offline_worker, resume_worker, quality_scan, viewer
+-        from geometry_filter import _kernel,enabled
+-        if enabled():_kernel()
++        if sys.platform=='darwin':
++            import offline_worker, quality_scan, viewer
++            from runtime.fast.apple.gs import phone
++        else:
++            import joint10, offline_worker, resume_worker, quality_scan, viewer
++            from geometry_filter import _kernel,enabled
++            if enabled():_kernel()
+         mode=sys.argv[1]
+         if options.get('zipdepth'):
+             from instantmap.zipdepth import trt
+             if trt.PLAN.is_file() and os.getenv('INSTANTMAP_ZIPDEPTH_BACKEND')!='torch':
+                 try:trt.bindings()
+                 except ImportError:pass
+-        if mode=='warm' and joint10.j.torch.cuda.mem_get_info()[0]>=8*2**30:
++        if sys.platform!='darwin' and mode=='warm' and joint10.j.torch.cuda.mem_get_info()[0]>=8*2**30:
+             try:
+                 warmup()
+             finally:
+diff --git a/runtime/stream/resume_worker.py b/runtime/stream/resume_worker.py
+--- a/runtime/stream/resume_worker.py
++++ b/runtime/stream/resume_worker.py
+@@ -5,6 +5,8 @@
+ only for registration checks and comparing the two exported models.
+ """
+ import argparse
++from contextlib import nullcontext
++import sys
+ import gc
+ import json
+ import logging
+@@ -109,7 +111,7 @@
+         ids = T = K = None
+         if old_count is not None:
+             align, ids, T, K = geometry(parent, model, old_count, len(images), **options)
+-        data = export(out, paths, scene, model, log, joint10.j)
++        data = export(out, paths, scene, model, log, None if sys.platform=='darwin' else joint10.j)
+         if data['steps'] != 1000:
+             raise RuntimeError('Unexpected v10 schedule')
+         retry_s = sum(r['elapsed_s'] for r in retries)
+@@ -230,20 +232,25 @@
+     hidden = exclusions(sorted(old | selected), len(images), boundary)
+     from phone_refit import activate
+     activate()
+-    import joint10
+-    j = joint10.j
+-    if j.torch.cuda.device_count() != 1:
+-        raise RuntimeError('Full v10 rebuild requires one visible GPU')
+-    j.setup()
++    metal=sys.platform=='darwin'
++    if metal:
++        joint10=j=None
++    else:
++        import joint10
++        j = joint10.j
++        if j.torch.cuda.device_count() != 1:
++            raise RuntimeError('Full v10 rebuild requires one visible GPU')
++        j.setup()
+     begin = now()
+     try:
+-        with j.torch.no_grad():
++        with nullcontext() if metal else j.torch.no_grad():
+             data, ids, T, K = rebuild(parent, out, images, boundary, joint10, excluded=hidden)
+     finally:
+-        joint10.sfm10.close()
+-        j.engine.close()
++        if not metal:
++            joint10.sfm10.close()
++            j.engine.close()
+     gc.collect()
+-    j.torch.cuda.empty_cache()
++    if not metal:j.torch.cuda.empty_cache()
+     data.update(resume_round=previous+1, manually_excluded=sorted(hidden), active_inputs=len(images)-len(hidden))
+     write_json(out/'run.json',data)
+     write_json(out/'lineage.json',dict(captures=captures, parent=parent.parent.name))
+diff --git a/runtime/stream/view_quality.py b/runtime/stream/view_quality.py
+--- a/runtime/stream/view_quality.py
++++ b/runtime/stream/view_quality.py
+@@ -103,6 +103,11 @@
+
+     @staticmethod
+     def measure(trainer, key, frame):
++        if getattr(trainer.sink,'device',None)=='metal':
++            p,s=trainer.score_view(key)
++            if isfinite(p) and isfinite(s):
++                return dict(frame=frame,psnr=round(min(p,99.),3),ssim=round(s,5))
++            return
+         import torch
+         from utils.image_utils import ImageMetrics
+         with torch.no_grad():
+diff --git a/runtime/stream/viewer/__init__.py b/runtime/stream/viewer/__init__.py
+--- a/runtime/stream/viewer/__init__.py
++++ b/runtime/stream/viewer/__init__.py
+@@ -1,15 +1,23 @@
+ """Render on the mapper thread between training slices. No web dependencies."""
+ import json
+ import math
++import sys
+ from pathlib import Path
+ from time import perf_counter as clock
+ from types import SimpleNamespace
+
+ import numpy as np
+-import torch
+-import instantgs
+-from shared_rgb import camera_focal
+-from .jpeg import Encoder
++if sys.platform=='darwin':
++    from runtime.fast.apple.build.selection import camera_focal
++else:
++    import torch
++    import instantgs
++    from shared_rgb import camera_focal
++    from .jpeg import Encoder
++
++
++def _inference(method):
++    return method if sys.platform=='darwin' else torch.no_grad()(method)
+
+
+ def _num(o,k,default,lo,hi,integer=False):
+@@ -87,9 +95,9 @@
+
+ # _rebind is linked to the stock extension. Never import that second binary
+ # into the private InstantPGSR process, even if the pybind names look identical.
+-_private_planes=callable(getattr(instantgs.RenderState,'render_planes',None))
++_private_planes=sys.platform!='darwin' and callable(getattr(instantgs.RenderState,'render_planes',None))
+ _bind_render_state=None
+-if not _private_planes:
++if sys.platform!='darwin' and not _private_planes:
+     try:
+         from ._rebind import bind as _bind_render_state
+     except ImportError:
+@@ -124,6 +132,13 @@
+         root=Path(path)
+         run=json.loads((root/'run.json').read_text()) if (root/'run.json').exists() else {}
+         pgsr=run.get('backend')=='instantpgsr' or bool(run.get('pgsr'))
++        if sys.platform=='darwin':
++            from runtime.fast.apple.gs.viewer import ArchiveRenderer
++            if trained is not None:
++                raise ValueError('The Metal archive renderer expects a saved model')
++            if planes and not pgsr:
++                raise ValueError('Depth and normal require a saved InstantPGSR scene')
++            return ArchiveRenderer(cls._archive(root, run),root,planes=pgsr)
+         if planes:
+             if not pgsr:raise ValueError('Depth and normal require a saved InstantPGSR scene')
+             if not _private_planes:
+@@ -199,7 +214,7 @@
+             self._output=torch.empty((3,h,w),dtype=torch.uint8,device=self._device)
+             self._blank=torch.zeros((1,3,h,w),dtype=torch.uint8,device=self._device)
+
+-    @torch.no_grad()
++    @_inference
+     def warmup(self,width=800,quality=85):
+         """Pay first CUDA and nvJPEG costs before capture, without touching training."""
+         start=clock()
+@@ -260,7 +275,10 @@
+         if (not isinstance(uv,list) or len(uv)!=2 or
+                 any(type(v) not in (int,float) or not 0<=v<=1 for v in uv)):
+             raise ValueError('Invalid pick coordinates')
+-        from .picking import pick_depth
++        if sys.platform=='darwin':
++            from runtime.fast.apple.gs.viewer import pick_depth
++        else:
++            from .picking import pick_depth
+         R,c,_,tx,ty,_,meta=self._camera(p)
+         ray=np.array([(2*uv[0]-1)*tx,(2*uv[1]-1)*ty,1.])
+         z=pick_depth(self.gs.g.gaussian_parameters,R,c,ray,meta['width']/(2*tx),(tx,ty))
+@@ -315,7 +333,7 @@
+         if not ok:raise RuntimeError('JPEG encoding failed')
+         return buf.tobytes()
+
+-    @torch.no_grad()
++    @_inference
+     def render(self,params=None):
+         start=clock()
+         if params is None:params={}
+@@ -328,7 +346,7 @@
+             hit=self._pick(params)
+             return b'',dict(pivot=hit,total_ms=(clock()-start)*1000)
+         img,q,meta=self._draw(params)
+-        torch.cuda.current_stream(self._device).synchronize()
++        if sys.platform!='darwin':torch.cuda.current_stream(self._device).synchronize()
+         end_render=clock()
+         image=self._encode(img,q)
+         end=clock()
+diff --git a/scripts/check_native.py b/scripts/check_native.py
+--- a/scripts/check_native.py
++++ b/scripts/check_native.py
+@@ -6,7 +6,7 @@
+ import subprocess
+ import sys
+
+-ROOT = Path(os.environ.get("INSTANTMAP_ROOT", Path(__file__).resolve().parents[1])) / "runtime"
++ROOT = Path(__file__).resolve().parents[1] / "runtime"
+ sys.path.insert(0, str(ROOT.parent))
+
+
+@@ -119,10 +119,13 @@
+     from instantmap.zipdepth.inference import BATCH, HEIGHT, WIDTH, get_engine, load_model
+
+     setup(zip_root, check=True)
+-    device = torch.device("cuda:0")
+-    if not torch.cuda.is_available():
+-        raise RuntimeError("ZipDepth requires CUDA-enabled PyTorch and a visible GPU")
+-    torch.cuda.set_device(device)
++    if sys.platform == 'darwin' and native is None:
++        device = torch.device("mps:0")
++    else:
++        device = torch.device("cuda:0")
++        if not torch.cuda.is_available():
++            raise RuntimeError("ZipDepth requires CUDA-enabled PyTorch and a visible GPU")
++        torch.cuda.set_device(device)
+     with torch.inference_mode():
+         label, engine = get_engine(device, backend)
+         if native is None:
+@@ -136,7 +139,8 @@
+             rgb = sample(device).mul(255).round().byte().contiguous()
+             batch = native.pg_zip_input(rgb, HEIGHT, WIDTH)
+             pred = engine(batch)
+-        if pred.shape != (BATCH, HEIGHT, WIDTH) or not pred.is_cuda or not torch.isfinite(pred).all():
++        wrong_device = pred.device != device if device.type == 'mps' else not pred.is_cuda
++        if pred.shape != (BATCH, HEIGHT, WIDTH) or wrong_device or not torch.isfinite(pred).all():
+             raise RuntimeError(f"Invalid ZipDepth output from {label}")
+         # Match the engine builder's FP32 acceptance threshold.
+         ref = load_model(device)(batch.float())[:, 0]

@@ -55,7 +55,10 @@ def sources():
                 continue
             if path != item and any(part.startswith('.') for part in rel.parts):
                 continue
-            if path.suffix not in SOURCE_TYPES and rel.as_posix() not in EXTRA and name != rel.as_posix():
+            apple = rel.parts[:3] == ('runtime', 'fast', 'apple') and (
+                path.suffix in ('.metal', '.mm', '.hpp') or
+                path.name in ('Makefile', 'solver.mk', 'bindings.patch', 'LICENSE-CudaSift'))
+            if not apple and path.suffix not in SOURCE_TYPES and rel.as_posix() not in EXTRA and name != rel.as_posix():
                 continue
             yield rel.as_posix()
 
