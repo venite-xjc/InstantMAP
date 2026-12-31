@@ -175,6 +175,6 @@ extern "C" int extract(const unsigned char *src,int w,int h,int k,int up,float t
 extern "C" void release_extractor(){
     release_matches();
     delete ctx;ctx=nullptr;
-    if(bank)hipFree(bank);bank=nullptr;
+    if(bank)hipFreeAsync(bank,0);bank=nullptr;
     if(handle)hipblasDestroy(handle);handle=nullptr;
 }

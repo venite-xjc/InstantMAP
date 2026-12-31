@@ -7,6 +7,7 @@ from time import perf_counter
 import cv2
 import numpy as np
 from instantmap.sfm._cuda import frontend_error
+import native_lib
 
 ROOT=Path(__file__).resolve().parent
 P,I,F=ct.c_void_p,ct.c_int,ct.c_float
@@ -24,7 +25,7 @@ def extract(files,args,online=None,image_sink=None,*,library=None):
     are ready in files order. The usual five-element return is unchanged.
     """
     start=perf_counter()
-    lib=library if library is not None else ct.CDLL(str(ROOT/('_graph7.so' if getattr(args,'vector_top2',False) else 'graph.so')))
+    lib=library if library is not None else native_lib.library('_graph7' if getattr(args,'vector_top2',False) else 'graph')
     lib.graph_start.argtypes=[I,I,I,F]
     lib.graph_submit.argtypes=[I,P]
     lib.graph_finish.argtypes=[P,P,P]

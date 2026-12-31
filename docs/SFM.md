@@ -1,6 +1,6 @@
 # InstantMAP · 独立 SfM
 
-完整项目和 `InstantMAP-SfM` 独立包都提供离线和在线 SfM。两者共用 COLMAP 二进制导出器。依赖 Linux x86_64、NVIDIA 驱动、完整 CUDA Toolkit、Python 3.11、g++ 和 Eigen3。建议使用 CUDA 12.8 和计算能力 8.0 及以上的 GPU。无需安装 PyTorch、InstantGS 或网页服务。
+完整项目和 `InstantMAP-SfM` 独立包都提供离线和在线 SfM。两者共用 COLMAP 二进制导出器。默认后端依赖 Linux x86_64、NVIDIA 驱动、完整 CUDA Toolkit、Python 3.11、g++ 和 Eigen3；建议使用 CUDA 12.8 和计算能力 8.0 及以上的 GPU。离线 `sfm` 另支持 AMD ROCm/HIP（见下文，实测 gfx1103 / wave32），在线和 `full` 构建仍仅支持 CUDA。无需安装 PyTorch、InstantGS 或网页服务。
 
 ## 安装
 
@@ -21,6 +21,30 @@ CUDA_VISIBLE_DEVICES=0 bash scripts/bootstrap.sh sfm --with-online --check
 ```
 
 这条命令编译建图、快速 PnP、GPU SIFT 与匹配、局部 BA 和后台全局 BA 共五个原生库。目标 GPU 架构默认按编译机的可见设备推断，也可通过 `SFM_ARCH` 指定，例如 A100 使用 `sm_80`。
+
+### AMD ROCm / HIP（仅离线 SfM）
+
+需要 ROCm Toolkit（`hipcc`、hipBLAS、hipSOLVER、hipCUB/rocPRIM）、Python 3.11、g++ 和 Eigen3；不安装 PyTorch，也不构建在线求解器或完整版。当前离线 HIP 路径面向 wave32（例如 gfx1103），并在 ROCm 10.2 上验证。
+
+```bash
+export SFM_BACKEND=hip
+export SFM_ROCM_HOME=/opt/rocm
+export SFM_ARCH=gfx1103
+bash scripts/bootstrap.sh sfm
+```
+
+不指定 `SFM_ARCH` 时脚本从可见 AMD GPU 推断。`SFM_BACKEND` 默认是 `cuda`；设置 `hip` 后原生库编译到 `runtime/fast/gpu_hip/`，运行时由 `runtime/fast/native_lib.py` 按同一环境变量选择。`full`、`--with-online` 和完整版仅支持 CUDA，使用 `SFM_BACKEND=hip` 调用会直接报错。验证驱动和库可见性可运行：
+
+```bash
+source scripts/env.sh
+python scripts/check_native.py sfm
+```
+
+HIP 环境下的离线命令与 CUDA 相同，`--gpu` 会设置 `HIP_VISIBLE_DEVICES`：
+
+```bash
+python -m instantmap.sfm --gpu 0 -i /data/photos -o /data/results/scene
+```
 
 ## 离线 SfM
 

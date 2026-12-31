@@ -5,12 +5,13 @@ from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
+import native_lib
 
 
 @lru_cache(maxsize=1)
 def _aggregate():
     # Keep the leading underscore so the shared library does not shadow this module.
-    fn = ct.CDLL(str(Path(__file__).with_name('_memory_model.so'))).color_tracks
+    fn = native_lib.library('_memory_model').color_tracks
     fn.argtypes = [ct.c_int]*3 + [ct.c_void_p]*6
     fn.restype = ct.c_int
     return fn

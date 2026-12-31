@@ -1,6 +1,7 @@
 import ctypes as ct
 from pathlib import Path
 import numpy as np
+import native_lib
 
 def verify(xy,pairs,raw,w,h,args):
     count,k=raw.shape
@@ -16,7 +17,7 @@ def verify(xy,pairs,raw,w,h,args):
     f=np.empty((count,3,3),np.float32)
     result=np.empty((count,k),np.int32)
     lengths=np.empty(count,np.int32)
-    lib=ct.CDLL(str(Path(__file__).with_name('verify.so')))
+    lib=native_lib.library('verify')
     device=hasattr(raw,'addresses')
     fn=lib.verify_rows if device else lib.verify
     source=raw.addresses if device else raw

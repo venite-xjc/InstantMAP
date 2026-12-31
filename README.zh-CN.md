@@ -66,6 +66,7 @@ bin/instantmap doctor --gpu 0
 | 用途 | 安装命令 |
 |---|---|
 | 从照片导出 COLMAP 模型，无需 PyTorch | `bash scripts/bootstrap.sh sfm` |
+| AMD ROCm/HIP 离线 SfM（gfx1103/wave32，不含在线/完整版） | `SFM_BACKEND=hip SFM_ROCM_HOME=/opt/rocm SFM_ARCH=gfx1103 bash scripts/bootstrap.sh sfm` |
 | 在自己的项目里使用离线和增量 SfM | `bash scripts/bootstrap.sh sfm --with-online` |
 | InstantGS、InstantPGSR、网页工作台和手机采集 | `bash scripts/bootstrap.sh full` |
 | 完整版加 ZipDepth，使用 PyTorch 推理 | `bash scripts/bootstrap.sh full --with-zipdepth` |

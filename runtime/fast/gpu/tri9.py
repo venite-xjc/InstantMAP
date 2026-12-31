@@ -4,8 +4,9 @@ from pathlib import Path
 
 import numpy as np
 import tri_async
+import native_lib
 
-_collect = ct.CDLL(str(Path(__file__).with_name('_tri9.so'))).pack_ordered
+_collect = native_lib.library('_tri9').pack_ordered
 _collect.argtypes = [ct.c_int] * 4 + [ct.c_void_p] * 6
 _collect.restype = ct.c_int
 

@@ -4,9 +4,10 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
+import native_lib
 
 
-_lib = ct.CDLL(str(Path(__file__).with_name('_fast_pose.so')))
+_lib = native_lib.library('_fast_pose')
 _P, _I = ct.c_void_p, ct.c_int
 _lib.pose_links.argtypes = [_I]*4 + [_P]*6
 _lib.pose_filter_links.argtypes = [_I]*2 + [_P]*5

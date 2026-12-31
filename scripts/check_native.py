@@ -8,6 +8,11 @@ import sys
 
 ROOT = Path(os.environ.get("INSTANTMAP_ROOT", Path(__file__).resolve().parents[1])) / "runtime"
 sys.path.insert(0, str(ROOT.parent))
+for _directory in (ROOT / "fast/gpu", ROOT / "stream", ROOT / "fast/pydeps", ROOT / "fast"):
+    _entry = str(_directory)
+    if _entry not in sys.path:
+        sys.path.append(_entry)
+import native_lib
 
 
 def load_all(folder, names):
@@ -16,6 +21,28 @@ def load_all(folder, names):
             CDLL(str(ROOT / folder / f"{name}.so"))
         except OSError as error:
             raise SystemExit(f"Unable to load {folder}/{name}.so\n{error}") from error
+
+
+def load_sfm(names):
+    for name in names.split():
+        try:
+            native_lib.library(name)
+        except (OSError, ValueError) as error:
+            raise SystemExit(f"Unable to load {native_lib.BACKEND} library {name}.so\n{error}") from error
+
+
+def driver_library():
+    if native_lib.BACKEND == "hip":
+        for root in (os.environ.get("SFM_ROCM_HOME"), os.environ.get("ROCM_PATH"),
+                     os.environ.get("HIP_PATH"), "/opt/rocm"):
+            if not root:
+                continue
+            library = Path(root) / "lib"
+            for candidate in (library / "libamdhip64.so", *sorted(library.glob("libamdhip64.so.*"))):
+                if candidate.is_file():
+                    return CDLL(str(candidate))
+        return CDLL("libamdhip64.so")
+    return CDLL("libcuda.so.1")
 
 
 def check_sfm():
@@ -27,17 +54,20 @@ def check_sfm():
     import sfm10
     import sequence9
 
-    load_all("fast", "position triangulate matcher")
-    load_all("fast/gpu", """
-        tracks _tracks10 _memory_model _fast_pose _tri9 fast_position _tri_async
+    load_all("fast", "position triangulate")
+    load_sfm("""
+        matcher tracks _tracks10 _memory_model _fast_pose _tri9 fast_position _tri_async
         sift extract graph _graph7 _graph10 verify _verify9 pose ba _ba9 _coupling _position9
     """)
     # Resolve the driver directly. Some SfM modules use the static CUDA runtime.
-    driver = CDLL("libcuda.so.1")
+    driver = driver_library()
     devices = c_int()
-    if driver.cuInit(0) or driver.cuDeviceGetCount(byref(devices)) or devices.value < 1:
+    if native_lib.BACKEND == "hip":
+        if driver.hipGetDeviceCount(byref(devices)) or devices.value < 1:
+            raise SystemExit("No GPU visible to the HIP runtime")
+    elif driver.cuInit(0) or driver.cuDeviceGetCount(byref(devices)) or devices.value < 1:
         raise SystemExit("No GPU visible to the CUDA driver")
-    print(f"SfM OK · pycolmap {pycolmap.__version__} · OpenCV {cv2.__version__} · {devices.value} visible GPU(s)")
+    print(f"SfM OK ({native_lib.BACKEND}) · pycolmap {pycolmap.__version__} · OpenCV {cv2.__version__} · {devices.value} visible GPU(s)")
 
 
 def check_online():
@@ -159,6 +189,8 @@ def main():
     parser.add_argument("--with-zipdepth", action="store_true", help="Check ZipDepth assets and PyTorch GPU inference")
     parser.add_argument("--with-tensorrt", action="store_true", help="Check ZipDepth assets and TensorRT GPU inference")
     args = parser.parse_args()
+    if native_lib.BACKEND == "hip" and (args.target != "sfm" or args.with_online):
+        parser.error("SFM_BACKEND=hip supports the offline sfm check only (without --with-online)")
     backend = "tensorrt" if args.with_tensorrt else "torch" if args.with_zipdepth else None
     if args.target == "zipdepth":
         try:

@@ -10,8 +10,9 @@ def reopen(E,s,edges,args,T,offsets,uv,mask,fit):
     candidate table and the complete original set of capped rays per edge.
     Pilot fits on successful edges are retained, not estimated twice.
     """
-    from pipeline import ROOT
+    import pipeline
     import fast_pose
+    import native_lib
     stat=args.pose_budget
     counts=np.add.reduceat(mask,offsets[:-1])
     spans=np.diff(offsets)
@@ -27,7 +28,7 @@ def reopen(E,s,edges,args,T,offsets,uv,mask,fit):
     off=np.r_[np.int32(0),np.cumsum(lengths,dtype=np.int32)]
     idx=np.arange(off[-1])+np.repeat(offsets[rows]-off[:-1],lengths)
     pos=uv[idx]
-    select=ct.CDLL(str(ROOT/'pose.so')).select_pose
+    select=native_lib.library('pose').select_pose
     select.argtypes=[ct.c_int]*3+[ct.c_void_p]*4+[ct.c_float,ct.c_void_p]
     choice=np.empty(len(rows),np.int32)
     rc=select(len(rows),len(pos),len(data),data.ctypes.data,starts.ctypes.data,

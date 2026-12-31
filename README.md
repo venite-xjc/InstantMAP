@@ -66,6 +66,7 @@ Replace the `bootstrap.sh full` line above with one of the following commands.
 | What you want | Build command |
 |---|---|
 | Image folders → COLMAP, without PyTorch | `bash scripts/bootstrap.sh sfm` |
+| Offline SfM on AMD ROCm/HIP (gfx1103/wave32, no online/full) | `SFM_BACKEND=hip SFM_ROCM_HOME=/opt/rocm SFM_ARCH=gfx1103 bash scripts/bootstrap.sh sfm` |
 | Offline and incremental SfM as a library | `bash scripts/bootstrap.sh sfm --with-online` |
 | InstantGS, InstantPGSR, web UI and phone capture | `bash scripts/bootstrap.sh full` |
 | Full build with ZipDepth on PyTorch | `bash scripts/bootstrap.sh full --with-zipdepth` |

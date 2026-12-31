@@ -2,8 +2,9 @@
 import ctypes as ct
 from pathlib import Path
 import numpy as np
+import native_lib
 
-lib=ct.CDLL(str(Path(__file__).with_name('_tri_async.so')))
+lib=native_lib.library('_tri_async')
 I,P=ct.c_int,ct.c_void_p
 lib.connect_tracks.argtypes=[I,I,I,P,I,P,P,P]
 lib.solve_tracks.argtypes=[I,I,I]+[P]*9+[I,ct.c_double,I]

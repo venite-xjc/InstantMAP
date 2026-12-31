@@ -13,6 +13,7 @@ from time import perf_counter as clock
 
 import engine
 from pipeline import pc,np
+import native_lib
 import bearing10, bundle, direct, fast_pose, focal10, frontend, geometry9
 import memory_model, online10, resect10, tri9
 from online import DeviceRows,keep_match
@@ -21,7 +22,7 @@ from instantmap.sfm.offline import coupling, recovery
 
 @lru_cache(None)
 def graph_library():
-    lib=ct.CDLL(str(engine.ROOT/'_graph10.so'))
+    lib=native_lib.library('_graph10')
     lib.preview_points.argtypes=[ct.c_void_p,ct.c_int,ct.c_int,ct.c_void_p,ct.c_void_p]
     return lib
 
@@ -119,7 +120,7 @@ def orient(geometry,coords,K):
     gather=np.arange(boundaries[-1])+np.repeat(off[idx]-boundaries[:-1],span)
     uv=np.ascontiguousarray(((coords[links[gather]]-K[1:3])/K[0]).reshape(-1,4),np.float32)
     mask=np.empty(len(uv),np.int32)
-    fn=ct.CDLL(str(engine.ROOT/'pose.so')).improve
+    fn=native_lib.library('pose').improve
     fn.argtypes=[ct.c_int]*2+[ct.c_void_p]*3+[ct.c_double,ct.c_void_p]
     rc=fn(len(idx),len(uv),trial.ctypes.data,boundaries.ctypes.data,uv.ctypes.data,
           3./K[0],mask.ctypes.data)
@@ -134,7 +135,7 @@ def orient(geometry,coords,K):
     return int(good.sum())
 
 def tracks(links,n,a):
-    native=ct.CDLL(str(engine.ROOT/'_tracks10.so')).tracks10
+    native=native_lib.library('_tracks10').tracks10
     I,P=ct.c_int,ct.c_void_p
     native.argtypes=[I,I,I,P,I,I,P,P]
     if links.dtype!=np.int32 or links.shape!=(len(links),2) or not links.flags.c_contiguous:

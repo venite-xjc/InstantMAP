@@ -7,6 +7,7 @@ from time import perf_counter as clock
 import json
 import pipeline as p
 from pipeline import np,pc,ROOT
+import native_lib
 import frontend, direct, fast_pose, memory_model
 from tri_async import FullTracks
 from geometry import verify
@@ -165,5 +166,6 @@ def execute(scene,args):
 
 def close():
     with _device_lock:
-        for name in ('graph.so','_graph7.so'):
-            if (ROOT/name).is_file():p.ct.CDLL(str(ROOT/name)).release_graph()
+        for name in ('graph','_graph7'):
+            target=native_lib.path(name)
+            if target.is_file():p.ct.CDLL(str(target)).release_graph()

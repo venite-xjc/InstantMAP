@@ -350,7 +350,9 @@ python -m instantmap --help
 | --- | --- |
 | `INSTANTMAP_VENV` | 默认是项目的 `.venv`，有外部环境脚本时以该脚本为准。 |
 | `CUDA_HOME`、`SFM_CUDA_HOME` | Torch 和原生 SfM 的 CUDA 路径。默认共用同一 Toolkit。 |
-| `SFM_ARCH`、`TORCH_CUDA_ARCH_LIST` | 目标设备架构，例如 A100 分别设置为 `sm_80` 和 `8.0`。 |
+| `SFM_BACKEND` | SfM 原生后端：默认 `cuda`；离线 AMD 路径设置为 `hip`。 |
+| `SFM_ROCM_HOME` | HIP 工具链与库根目录，默认 `/opt/rocm`（也可用 `ROCM_PATH`/`HIP_PATH`）。 |
+| `SFM_ARCH`、`TORCH_CUDA_ARCH_LIST` | 目标设备架构，例如 CUDA A100 分别设置为 `sm_80` 和 `8.0`；HIP 例如 `gfx1103`。 |
 | `EIGEN_INCLUDE_DIR`、`JPEG_PREFIX` | 缺省值为 `/usr/include/eigen3` 和 `/usr`。 |
 | `MAX_JOBS` | 编译 InstantGS 时并行任务数。内存紧张时可设为 1。 |
 
