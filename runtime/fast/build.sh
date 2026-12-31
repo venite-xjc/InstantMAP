@@ -80,6 +80,11 @@ if [[ -z $arch ]]; then
     [[ -n $arch ]] || { echo "Missing GPU architecture. Set SFM_ARCH, for example gfx1103." >&2; exit 1; }
 fi
 [[ $arch == gfx* ]] || { echo "Invalid SFM_ARCH=$arch. Use a HIP target such as gfx1103." >&2; exit 1; }
+case "$arch" in
+    gfx7*|gfx8*|gfx9*)
+        echo "Unsupported SFM_ARCH=$arch: HIP kernels assume wave32; use a wave32 target such as gfx1103." >&2
+        exit 1 ;;
+esac
 # CPATH/CUDA_* from another toolkit would silently change the HIP header ABI.
 unset CPATH CUDA_INC_PATH CUDA_PATH
 cxx=("$compiler" -std=c++17 -O3 -fPIC -shared -I"$eigen")
