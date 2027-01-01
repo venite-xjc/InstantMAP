@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import sys
 from concurrent.futures import ThreadPoolExecutor
+import native_lib
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "pydeps"))
@@ -46,7 +47,7 @@ def match(data, pairs, n, ratio):
         raise ValueError("Expected contiguous uint8 SIFT descriptors")
     if pairs.shape != (len(pairs),2) or pairs.min()<0 or pairs.max()>=len(data):
         raise ValueError("Invalid pairs")
-    fn = ct.CDLL(str(HERE / 'matcher.so')).match
+    fn = native_lib.library('matcher').match
     ptr, num = ct.c_void_p, ct.c_int
     fn.argtypes = [ptr, num, num, ptr, num, num, ct.c_float, ptr]
     err = fn(data.ctypes.data, len(data), data.shape[1], pairs.ctypes.data,

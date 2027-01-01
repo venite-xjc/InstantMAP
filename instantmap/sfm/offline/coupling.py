@@ -5,8 +5,9 @@ from functools import lru_cache
 I,P=ct.c_int,ct.c_void_p
 @lru_cache(None)
 def lib():
-    from pipeline import ROOT
-    a=ct.CDLL(str(ROOT/'_coupling.so'))
+    import pipeline
+    import native_lib
+    a=native_lib.library('_coupling')
     a.clique.argtypes=[I]*3+[P]*5
     a.pick.argtypes=[I]*4+[P]*4
     a.copy_prefix.argtypes=[I]+[P]*4

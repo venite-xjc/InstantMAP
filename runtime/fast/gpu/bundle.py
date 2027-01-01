@@ -3,8 +3,9 @@ import ctypes as ct
 from pathlib import Path
 import numpy as np
 import pycolmap as pc
+import native_lib
 
-lib=ct.CDLL(str(Path(__file__).with_name("ba.so")))
+lib=native_lib.library("ba")
 fn=lib.optimize
 fn.argtypes=[ct.c_int]*3+[ct.c_void_p]*6+[ct.c_int,ct.c_double,ct.c_void_p]
 
@@ -12,7 +13,7 @@ from functools import lru_cache
 
 @lru_cache(None)
 def ba9():
-    mod=ct.CDLL(str(Path(__file__).with_name('_ba9.so')))
+    mod=native_lib.library('_ba9')
     mod.optimize.argtypes=mod.optimize_full.argtypes=fn.argtypes
     if mod.warm_ba():raise RuntimeError('SfM BA initialization failed')
     return mod

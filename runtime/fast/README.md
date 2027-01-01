@@ -18,6 +18,8 @@ PY
 
 将接口嵌入其他工程时，需要保留 `instantmap/__init__.py`、`instantmap/sfm/`、`runtime/fast/`、`scripts/{env.sh,bootstrap.sh,check_native.py}` 和 `requirements-sfm.txt` 的相对路径。启动时加载环境脚本，或让解释器能搜索到项目根目录和 `runtime/fast/gpu`。每个进程同一时间只运行一个原生重建任务。GPU 选择应在首次导入 CUDA 模块前完成。
 
+`SFM_BACKEND` 默认是 `cuda`，原生库位于 `runtime/fast/gpu/`；设置为 `hip` 时编译并使用 `runtime/fast/gpu_hip/` 下的库，由 `native_lib.py` 路由。HIP 当前只支持离线 `sfm` 目标（wave32，例如 gfx1103），完整版和在线模块仍为 CUDA。环境变量为 `SFM_BACKEND=hip`、`SFM_ROCM_HOME=/opt/rocm`、`SFM_ARCH=gfx1103`。
+
 ## 模块边界
 
 | 功能 | 入口和数据 |

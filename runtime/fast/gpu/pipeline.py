@@ -7,10 +7,11 @@ from instantmap.sfm._cuda import frontend_error
 from concurrent.futures import ThreadPoolExecutor
 ROOT=Path(__file__).resolve().parent
 sys.path.insert(0,str(ROOT.parent))
-# Start the primary CUDA context and cuSOLVER concurrently with the Python
-# imports for single-scene jobs. Join before the first CUDA call on this thread.
+import native_lib
+# Start the primary accelerator context and solver concurrently with the Python
+# imports for single-scene jobs. Join before the first backend call on this thread.
 if __name__=='__main__' and '--overlap-init' in sys.argv:
-    early_lib=ct.CDLL(str(ROOT/'ba.so'))
+    early_lib=native_lib.library('ba')
     early_pool=ThreadPoolExecutor(1)
     early_solver=early_pool.submit(early_lib.warm_ba)
 import sfm as v2
@@ -22,7 +23,7 @@ def extract(files,args):
     if getattr(args,'frontend','legacy')!='legacy' and not args.upsample:
         import frontend
         return frontend.extract(files,args)
-    lib=ct.CDLL(str(ROOT/"extract.so"))
+    lib=native_lib.library("extract")
     fn=lib.extract
     fn.argtypes=[ptr,I,I,I,I,F,I,ptr]
     def decode(path):
@@ -265,7 +266,7 @@ if __name__=='__main__':
                 dispatch(scene,args)
     finally:
         if args.frontend=='legacy' or args.upsample:
-            ct.CDLL(str(ROOT/'extract.so')).release_extractor()
+            native_lib.library('extract').release_extractor()
         else:
-            ct.CDLL(str(ROOT/'graph.so')).release_graph()
+            native_lib.library('graph').release_graph()
     print('process_seconds',clock()-boot)

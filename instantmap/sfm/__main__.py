@@ -17,6 +17,8 @@ def main():
     if a.gpu < 0:
         parser.error('Select a single GPU')
     os.environ['CUDA_VISIBLE_DEVICES'] = str(a.gpu)
+    if os.environ.get('SFM_BACKEND', 'cuda').strip().lower() == 'hip':
+        os.environ['HIP_VISIBLE_DEVICES'] = str(a.gpu)
     from . import reconstruct, write_colmap
     dest = a.output.expanduser().absolute()
     if dest.exists() or dest.is_symlink():

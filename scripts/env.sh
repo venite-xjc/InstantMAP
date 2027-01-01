@@ -41,7 +41,7 @@ _instantmap_load() {
     # Keep the Torch ABI of an existing installation. Avoid global LD_LIBRARY_PATH
     # overrides that can mix the SfM toolkit with Torch's cuBLAS and cuSOLVER.
     saved="${PYTHONPATH:-$before}"
-    local pythonpath="$root:$root/runtime/fast/gpu:$root/runtime/stream:$root/runtime/fast/pydeps"
+    local pythonpath="$root:$root/runtime/fast:$root/runtime/fast/gpu:$root/runtime/stream:$root/runtime/fast/pydeps"
     if [[ -d "$INSTANTGS_ROOT" ]]; then pythonpath="$pythonpath:$INSTANTGS_ROOT"; fi
     if [[ -d "$root/.native" ]]; then pythonpath="$pythonpath:$root/.native"; fi
     if [[ ":$saved:" != *":$pythonpath:"* ]]; then

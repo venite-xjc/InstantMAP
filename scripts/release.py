@@ -17,7 +17,7 @@ INCLUDE = COMMON + ('bin','instantmap','frontend','runtime/fast','runtime/stream
            '.launch.env.example','Start InstantMAP.command','instantmap.cmd','README.md','README.zh-CN.md','CITATION.cff')
 SOURCE_TYPES = {'.py', '.cc', '.cu', '.cpp', '.h', '.cuh', '.md', '.sh', '.js', '.cjs',
                 '.mjs', '.css', '.html', '.command'}
-EXTRA = {'bin/instantmap','frontend/garden.bin','runtime/fast/gpu/vendor/LICENSE','docs/mip360-raw.tar.gz',
+EXTRA = {'bin/instantmap','frontend/garden.bin','runtime/fast/gpu/vendor/LICENSE','runtime/fast/hip/gpu/vendor/LICENSE','docs/mip360-raw.tar.gz',
          'docs/instantpgsr.csv','docs/instantpgsr-v2.csv','docs/mip360.csv','docs/zipdepth.csv',
          'docs/zipdepth-patch.csv','frontend/InstantMAP.png','frontend/mark.svg',
          'docs/assets/instantmap-demo.avif','docs/assets/instantmap-demo.jpg','docs/assets/instantmap-demo.mp4',

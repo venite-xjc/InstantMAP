@@ -12,8 +12,10 @@ def configure(gpu):
     if gpu is None or gpu<0:raise ValueError('Specify one GPU index')
     os.environ['CUDA_VISIBLE_DEVICES']=str(gpu)
     os.environ['STREAM_TRACK_GPU']=str(gpu)
+    if os.getenv('SFM_BACKEND','cuda').strip().lower()=='hip':
+        os.environ['HIP_VISIBLE_DEVICES']=str(gpu)
     root=Path(__file__).resolve().parents[1]
-    paths=[root,root/'runtime/fast/gpu',root/'runtime/stream',root/'runtime/fast/pydeps']
+    paths=[root,root/'runtime/fast',root/'runtime/fast/gpu',root/'runtime/stream',root/'runtime/fast/pydeps']
     if os.getenv('INSTANTGS_ROOT'):paths.append(Path(os.environ['INSTANTGS_ROOT']))
     sys.path[:0]=list(map(str,paths))
     os.environ['PYTHONPATH']=os.pathsep.join(dict.fromkeys([*map(str,paths),*os.getenv('PYTHONPATH','').split(os.pathsep)]))
@@ -109,16 +111,24 @@ def doctor(root):
     import subprocess
 
     runtime = root / 'runtime'
-    full = (runtime / 'fast/gpu/_fixed_ba.so').is_file()
-    online = (runtime / 'stream/_stream_map.so').is_file()
+    backend = (os.environ.get('SFM_BACKEND') or 'cuda').strip().lower()
+    if backend not in ('cuda', 'hip'):
+        raise RuntimeError(f"Unsupported SFM_BACKEND={backend!r}; expected 'cuda' or 'hip'")
+    gpu_dir = runtime / ('fast/gpu_hip' if backend == 'hip' else 'fast/gpu')
+    full = backend == 'cuda' and (gpu_dir / '_fixed_ba.so').is_file()
+    online = backend == 'cuda' and (runtime / 'stream/_stream_map.so').is_file()
     target = 'full' if full else 'sfm'
     flags = ['--skip-pgsr'] if full else []
     if online and not full:
         flags.append('--with-online')
     print(platform.platform(), sys.version)
-    print('nvcc', shutil.which('nvcc'))
-    if not (runtime / 'fast/gpu/_graph10.so').is_file():
-        raise RuntimeError('Build SfM first with bash scripts/bootstrap.sh sfm or full')
+    if backend == 'hip':
+        print('hipcc', shutil.which('hipcc'))
+    else:
+        print('nvcc', shutil.which('nvcc'))
+    if not (gpu_dir / '_graph10.so').is_file():
+        raise RuntimeError(f'Build SfM first with SFM_BACKEND={backend} bash runtime/fast/build.sh sfm '
+                           'or bash scripts/bootstrap.sh sfm')
     # Use the installer probes in their own process to preserve the CUDA import order.
     sys.stdout.flush()
     result = subprocess.run([sys.executable, '-B', str(root/'scripts/check_native.py'), target, *flags])

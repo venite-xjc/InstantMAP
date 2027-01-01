@@ -11,7 +11,8 @@ weights and datasets retain their own terms.
 is copyright © 2017 Mårten Björkman, distributed under the
 [MIT License](https://github.com/Celebrandil/CudaSift/blob/ed5ef54c67354959e3d5fa829d30de5b278b4d62/LICENSE).
 The full and SfM archives include the source and complete license in
-`runtime/fast/gpu/vendor/`. The local copy omits per-image timing prints.
+`runtime/fast/gpu/vendor/`, plus the modified HIP source copy and complete
+license in `runtime/fast/hip/gpu/vendor/`. The local copy omits per-image timing prints.
 `runtime/fast/gpu/selected.cuh` adapts the descriptor kernel for selected
 features and includes the MIT notice. `runtime/fast/gpu/graph.cu` integrates
 the detector into the batched feature pipeline.

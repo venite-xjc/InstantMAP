@@ -1,7 +1,7 @@
 diff --git a/instantmap/__main__.py b/instantmap/__main__.py
 --- a/instantmap/__main__.py
 +++ b/instantmap/__main__.py
-@@ -10,6 +10,11 @@
+@@ -10,8 +10,13 @@
 
  def configure(gpu):
      if gpu is None or gpu<0:raise ValueError('Specify one GPU index')
@@ -12,8 +12,10 @@ diff --git a/instantmap/__main__.py b/instantmap/__main__.py
 +        return
      os.environ['CUDA_VISIBLE_DEVICES']=str(gpu)
      os.environ['STREAM_TRACK_GPU']=str(gpu)
+     if os.getenv('SFM_BACKEND','cuda').strip().lower()=='hip':
+         os.environ['HIP_VISIBLE_DEVICES']=str(gpu)
      root=Path(__file__).resolve().parents[1]
-@@ -109,6 +114,50 @@
+@@ -111,10 +116,54 @@
      import subprocess
 
      runtime = root / 'runtime'
@@ -61,10 +63,14 @@ diff --git a/instantmap/__main__.py b/instantmap/__main__.py
 +                else:
 +                    print('Optional ZipDepth unavailable ·',status)
 +        return
-     full = (runtime / 'fast/gpu/_fixed_ba.so').is_file()
-     online = (runtime / 'stream/_stream_map.so').is_file()
+     backend = (os.environ.get('SFM_BACKEND') or 'cuda').strip().lower()
+     if backend not in ('cuda', 'hip'):
+         raise RuntimeError(f"Unsupported SFM_BACKEND={backend!r}; expected 'cuda' or 'hip'")
+     gpu_dir = runtime / ('fast/gpu_hip' if backend == 'hip' else 'fast/gpu')
+     full = backend == 'cuda' and (gpu_dir / '_fixed_ba.so').is_file()
+     online = backend == 'cuda' and (runtime / 'stream/_stream_map.so').is_file()
      target = 'full' if full else 'sfm'
-@@ -146,8 +195,15 @@
+@@ -155,8 +204,15 @@
          export_planes(a.input, a.output, a.views)
          return
      if a.action=='serve':
@@ -1271,16 +1277,19 @@ diff --git a/runtime/stream/viewer/__init__.py b/runtime/stream/viewer/__init__.
 diff --git a/scripts/check_native.py b/scripts/check_native.py
 --- a/scripts/check_native.py
 +++ b/scripts/check_native.py
-@@ -6,7 +6,7 @@
+@@ -6,10 +6,10 @@
  import subprocess
  import sys
 
 -ROOT = Path(os.environ.get("INSTANTMAP_ROOT", Path(__file__).resolve().parents[1])) / "runtime"
 +ROOT = Path(__file__).resolve().parents[1] / "runtime"
  sys.path.insert(0, str(ROOT.parent))
-
-
-@@ -119,10 +119,13 @@
+ for _directory in (ROOT / "fast/gpu", ROOT / "stream", ROOT / "fast/pydeps", ROOT / "fast"):
+     _entry = str(_directory)
+     if _entry not in sys.path:
+         sys.path.append(_entry)
+ import native_lib
+@@ -149,10 +149,13 @@
      from instantmap.zipdepth.inference import BATCH, HEIGHT, WIDTH, get_engine, load_model
 
      setup(zip_root, check=True)
@@ -1298,7 +1307,7 @@ diff --git a/scripts/check_native.py b/scripts/check_native.py
      with torch.inference_mode():
          label, engine = get_engine(device, backend)
          if native is None:
-@@ -136,7 +139,8 @@
+@@ -166,7 +169,8 @@
              rgb = sample(device).mul(255).round().byte().contiguous()
              batch = native.pg_zip_input(rgb, HEIGHT, WIDTH)
              pred = engine(batch)

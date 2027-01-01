@@ -2,9 +2,10 @@
 import ctypes as ct
 from pathlib import Path
 import numpy as np
+import native_lib
 
 
-_lib = ct.CDLL(str(Path(__file__).with_name('_verify9.so')))
+_lib = native_lib.library('_verify9')
 _I, _P = ct.c_int, ct.c_void_p
 _lib.verify9.argtypes = [_P, _I, _I, _P, _I, _P, _I, _I, ct.c_float, _P, _P]
 _lib.links9.argtypes = [_I]*4 + [_P]*3 + [_I, _P]

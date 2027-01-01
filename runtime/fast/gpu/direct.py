@@ -5,6 +5,7 @@ import ctypes as ct
 import numpy as np
 import pycolmap as pc
 import bundle
+import native_lib
 ROOT=Path(__file__).resolve().parent
 P,I=ct.c_void_p,ct.c_int
 
@@ -83,7 +84,7 @@ def poses(edges,coords,K,args):
                 mats=[m for group in pool.map(chunk,np.array_split(np.arange(len(edges)),args.threads)) for m in group]
             starts=np.array([0,*np.cumsum([len(m) for m in mats])],np.int32)
             data=np.ascontiguousarray(np.concatenate(mats),np.float32)
-        select=ct.CDLL(str(ROOT/'pose.so')).select_pose
+        select=native_lib.library('pose').select_pose
         select.argtypes=[I,I,I,P,P,P,P,ct.c_float,P]
         choice=np.empty(len(edges),np.int32)
         rc=select(len(edges),len(uv),len(data),data.ctypes.data,starts.ctypes.data,offsets.ctypes.data,uv.ctypes.data,3./f,choice.ctypes.data)
@@ -108,10 +109,10 @@ def poses(edges,coords,K,args):
         with ThreadPoolExecutor(args.threads) as pool:
             list(pool.map(init,range(len(edges))))
     mask=np.empty(len(uv),np.int32)
-    refine=ct.CDLL(str(ROOT/'pose.so')).improve
+    refine=native_lib.library('pose').improve
     refine.argtypes=[I,I,P,P,P,ct.c_double,P]
     if adaptive:
-        refine=ct.CDLL(str(ROOT/'pose.so')).improve_budget
+        refine=native_lib.library('pose').improve_budget
         refine.argtypes=[I,I,P,P,P,ct.c_double,P,P,ct.c_double]
     def fit(poses,off,x):
         good=np.empty(len(x),np.int32)
@@ -218,7 +219,7 @@ def graph(files,cam,edges,geometry,weighted=False,fused=False):
 def tracks(links,n,args):
     offsets=np.empty(n*args.features//3+1,np.int32)
     out=np.empty(n*args.features,np.int32)
-    fn=ct.CDLL(str(ROOT/'tracks.so')).tracks
+    fn=native_lib.library('tracks').tracks
     fn.argtypes=[I,I,I,P,I,I,P,P]
     m=fn(n,args.features,len(links),links.ctypes.data,args.tracks,args.longest,offsets.ctypes.data,out.ctypes.data)
     if m<=0:raise RuntimeError("Empty track set")
@@ -233,10 +234,12 @@ def position(R,K,coords,off,feat,args):
     dirs[:,:2]=(uv-[cx,cy])/f
     rays=np.ascontiguousarray(np.einsum('ij,ijk->ik',dirs,R[ids]))
     C=np.zeros((n,3));X=np.zeros((m,3))
-    so=ROOT/'fast_position.so' if getattr(args,'parallel_position',False) else ROOT.parent/'position.so'
     if getattr(args,'gp9',False) and 96<=n<=2048 and n*m<=64000000:
-        so=ROOT/'_position9.so'
-    fn=ct.CDLL(str(so)).position
+        fn=native_lib.library('_position9').position
+    elif getattr(args,'parallel_position',False):
+        fn=native_lib.library('fast_position').position
+    else:
+        fn=ct.CDLL(str(ROOT.parent/'position.so')).position
     fn.argtypes=[I,I]+[P]*5
     rc=fn(n,m,*(x.ctypes.data for x in (off,ids,rays,C,X)))
     if rc:raise RuntimeError(f"Position error {rc}")
